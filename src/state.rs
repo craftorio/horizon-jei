@@ -113,6 +113,8 @@ pub(crate) enum Target {
     /// The options button beside the search box, and an option's row in its panel (`options`).
     ListOptions,
     ListOption(usize),
+    /// A recipe card's arrow: the bookmark key there bookmarks the recipe (by `Jei::cards` index).
+    Card(usize),
 }
 
 /// A list entry that is a fluid, not an item: its components field is this marker and the fluid's id
@@ -154,6 +156,9 @@ pub(crate) struct Jei {
     pub window: Option<Window>,
     pub history: Vec<Window>,
     pub bookmarks: Vec<ItemKey>,
+    /// Each bookmark's recipe id, by index with `bookmarks` (empty: an item bookmark; else a recipe bookmark shown
+    /// by its output, which opens that one recipe).
+    pub bookmark_recipes: Vec<String>,
     pub bookmarks_loaded: bool,
     pub show_bar: bool,
     pub actions: Vec<Action>,
@@ -327,6 +332,11 @@ impl Jei {
                     }
                 }
             }
+            Focus::Recipe(id) => {
+                for (i, c) in self.cards.iter().enumerate().filter(|(_, c)| !id.is_empty() && c.recipe == *id) {
+                    push(c.category, i);
+                }
+            }
         }
         // Categories in their own order (vanilla's first), as JEI sorts its tabs.
         // U on a station shows its own categories first, as JEI's catalyst lookup does.
@@ -422,13 +432,46 @@ impl Jei {
     }
 
     pub(crate) fn toggle_bookmark(&mut self, item: ItemKey) {
-        match self.bookmarks.iter().position(|b| *b == item) {
-            Some(i) => {
-                self.bookmarks.remove(i);
+        self.toggle_bookmark_of(item, "");
+    }
+
+    /// A bookmark of `item` for recipe `recipe` (empty: the item itself) added, or taken away when there.
+    pub(crate) fn toggle_bookmark_of(&mut self, item: ItemKey, recipe: &str) {
+        self.bookmark_recipes.resize(self.bookmarks.len(), String::new());
+        match (0..self.bookmarks.len()).find(|&i| self.bookmarks[i] == item && self.bookmark_recipes[i] == recipe) {
+            Some(i) => self.remove_bookmark(i),
+            None => {
+                self.bookmarks.push(item);
+                self.bookmark_recipes.push(recipe.to_owned());
             }
-            None => self.bookmarks.push(item),
         }
         self.actions.push(Action::SaveBookmarks);
+    }
+
+    /// Bookmark `i` taken away (its recipe with it).
+    pub(crate) fn remove_bookmark(&mut self, i: usize) {
+        self.bookmark_recipes.resize(self.bookmarks.len(), String::new());
+        if i < self.bookmarks.len() {
+            self.bookmarks.remove(i);
+            self.bookmark_recipes.remove(i);
+        }
+    }
+
+    /// What bookmark `i` opens: its recipe, or its item.
+    pub(crate) fn bookmark_focus(&self, i: usize) -> Option<Focus> {
+        let item = *self.bookmarks.get(i)?;
+        Some(match self.bookmark_recipes.get(i).filter(|r| !r.is_empty()) {
+            Some(r) => Focus::Recipe(r.clone()),
+            None => Focus::Item(item),
+        })
+    }
+
+    /// The recipe bookmark for card `card`: its first output's item and the recipe's id. None for a card with no
+    /// recipe id (a generated card: fuel, composting) or no output.
+    pub(crate) fn recipe_bookmark_of(&self, card: usize) -> Option<(ItemKey, String)> {
+        let c = self.cards.get(card).filter(|c| !c.recipe.is_empty())?;
+        let out = c.slots.iter().find(|s| s.role == crate::view::Role::Output).and_then(|s| s.stacks.first())?.0;
+        Some((out, c.recipe.clone()))
     }
 }
 
@@ -532,5 +575,28 @@ mod show_tests {
         j.cards = Vec::new();
         j.reopen_after_rebuild(&old);
         assert!(j.window.is_none());
+    }
+}
+
+#[cfg(test)]
+mod bookmark_tests {
+    use super::*;
+
+    fn k(n: u32) -> ItemKey {
+        mod_api::__private::parts_installation::item_key(n)
+    }
+
+    #[test]
+    fn a_recipe_bookmark_is_apart_from_its_items_and_opens_that_recipe() {
+        let mut j = Jei::default();
+        j.toggle_bookmark(k(1));
+        j.toggle_bookmark_of(k(1), "minecraft:iron_ingot_from_nuggets");
+        assert_eq!(j.bookmarks.len(), 2);
+        assert!(matches!(j.bookmark_focus(0), Some(Focus::Item(_))));
+        assert!(matches!(j.bookmark_focus(1), Some(Focus::Recipe(ref r)) if r == "minecraft:iron_ingot_from_nuggets"));
+        j.toggle_bookmark_of(k(1), "minecraft:iron_ingot_from_nuggets");
+        assert_eq!((j.bookmarks.len(), j.bookmark_recipes.len()), (1, 1));
+        j.remove_bookmark(0);
+        assert!(j.bookmarks.is_empty() && j.bookmark_recipes.is_empty());
     }
 }

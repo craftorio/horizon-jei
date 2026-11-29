@@ -1,6 +1,6 @@
 summary = "Look up the recipes and uses of every item, from an item list beside your inventory."
 description = """
-**Early Access.** Not there yet: recipe bookmarks, some of Java JEI's options, `^colour` search (waits on
+**Early Access.** Not there yet: some of Java JEI's options, `^colour` search (waits on
 sunrise-org/sunrise#7179), and translations of the spawn and biome lines on the source cards. With the item list open,
 drawing its icons costs about 0.35 ms a frame until Sunrise speeds up GUI item draws (sunrise-org/sunrise#7223,
 #7234); with no screen open JEI costs about 4 microseconds a frame.
@@ -15,7 +15,7 @@ What it does:
 - R shows an item's recipes and U its uses; the recipe window pages through every category that has it.
 - The "+" button moves a recipe's items into the open crafting grid, or into another mod's machine that supports it, and marks missing items in red.
 - Brewing, Composting and Anvil tabs (repairs and enchanted books), beside crafting, smelting and the rest.
-- Bookmarks, and Shift-click to take an item in creative mode; an options button for cheat mode, edit mode (hide
+- Bookmarks of items and of single recipes, and Shift-click to take an item in creative mode; an options button for cheat mode, edit mode (hide
   items) and showing the list (Ctrl+O).
 - JEI's own text in eleven languages.
 - Pages for world generation, loot tables, block drops and mob drops.

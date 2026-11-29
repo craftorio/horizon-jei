@@ -37,6 +37,11 @@ pub(crate) fn request(host: &mut dyn ClientHost, millis: u64) {
     let _ = host.send_payload_to_server(&PayloadId(super::server::CHANNEL.into()), PayloadBytes(b"?".to_vec()));
 }
 
+/// Whether the server's sources index has arrived (`ensure_index` waits for it before the first build).
+pub(crate) fn has_index() -> bool {
+    INDEX.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+}
+
 /// A new world: the index is asked for again.
 pub(crate) fn forget() {
     *INDEX.lock().unwrap_or_else(|e| e.into_inner()) = None;

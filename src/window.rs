@@ -556,6 +556,8 @@ fn draw_card(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawContext, c
     // The arrow under the animations: a furnace's fill (`animations`) draws over it, as Java JEI's does.
     if let Some(a) = card.arrow {
         recipe_arrow(draw, [x + a[0] + 1.0, y + a[1]]);
+        // The bookmark key over the arrow bookmarks this recipe (Java JEI's recipe bookmarks).
+        jei.targets.push(([x + a[0], y + a[1], 24.0, 17.0], Target::Card(ci)));
     }
     for (sprite, uv, p, period) in &card.animated {
         let shown = ((jei.millis % *period as u64) as f32 / *period as f32 * uv[2]).floor();
@@ -815,7 +817,7 @@ pub(crate) fn click(jei: &mut Jei, at: [f32; 2], button: i32, shift: bool) -> bo
         Some(Target::Hover(_)) => return true,
         Some(Target::Bookmark(_)) | Some(Target::Close) | Some(Target::Back) => return false,
         // The item list's own controls: `list::press` takes them before the window is asked.
-        Some(Target::ListPrev | Target::ListNext | Target::ListSearch | Target::ListOptions | Target::ListOption(_)) => return false,
+        Some(Target::ListPrev | Target::ListNext | Target::ListSearch | Target::ListOptions | Target::ListOption(_) | Target::Card(_)) => return false,
         // A card's own tooltip area: nothing to press.
         Some(Target::Hover(_)) => return true,
         None => {

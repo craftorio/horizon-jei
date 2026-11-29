@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.8 (2026-11-29)
+
+- Recipe bookmarks, as Java JEI's: the bookmark key (A) over a recipe's arrow or "+" bookmarks that recipe. It shows
+  in the bookmark bar as its output with a gold corner and opens that one recipe; Shift-click takes it away.
+- Joining a world builds JEI's index once, when both the server's recipes and its sources (world generation, drops,
+  trades) are in, not once for each: one short pause at join instead of two. Opening a screen before they arrive
+  still shows the list at once.
+
 ## 0.5.7 (2026-11-29)
 
 - Pinned to Sunrise Dev 2026-11-26 (ba1f24e). Bookmarks are a file in the game's `config/` folder (`Host::config_dir`). `/jei` commands run through client command executors. Give: in creative as before; out of creative, cheat mode asks the server with `/give`, which checks the player may.

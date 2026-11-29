@@ -260,11 +260,24 @@ fn ensure_index(host: &mut dyn ClientHost, millis: u64) {
     // (a creative catalog built, tags reloaded). No timers, and nothing on the frame path reads the recipes: an
     // idle frame is a few atomic loads and locks. (Counting every type's recipes on each check cost 40-110 ms on
     // Dev ba1f24e with ten mods; run every frame before 0.5.7, it took the game to 16 FPS.)
+    // The first index waits for the server's sources index too (it comes a moment after the recipes): built on the
+    // recipes alone and again for the sources, a join cost two ~100 ms hitches. A container screen that needs the
+    // list before both arrived gets it at once.
     let quick = (version, with(|j| j.received), CHANGES.load(std::sync::atomic::Ordering::Relaxed));
+    let sources_in = sources::client::has_index();
+    let mut reason = String::new();
     let skip = with(|j| {
-        let ready = j.received > 0 || j.wants_index;
+        let ready = (j.received > 0 && sources_in) || j.wants_index;
         let skip = !ready || (j.built.is_some() && j.index_quick == Some(quick));
         if !skip {
+            reason = match j.index_quick {
+                None => "first".to_owned(),
+                Some(old) if j.built.is_none() => format!("new world {old:?}"),
+                Some(old) => {
+                    let what = [(old.0 != quick.0, "versions"), (old.1 != quick.1, "recipes received"), (old.2 != quick.2, "catalog or tags")];
+                    what.iter().filter(|(c, _)| *c).map(|(_, w)| *w).collect::<Vec<_>>().join(", ")
+                }
+            };
             j.index_quick = Some(quick);
             j.index_checked = millis;
         }
@@ -396,7 +409,8 @@ fn ensure_index(host: &mut dyn ClientHost, millis: u64) {
         j.reopen_after_rebuild(&old);
         j.actions.push(Action::Panel);
     });
-    eprintln!("[jei] index rebuilt in {} ms (recipes counted in {} ms)", started.elapsed().as_millis(), counted.as_millis());
+    eprintln!("[jei] index rebuilt in {} ms ({reason})", started.elapsed().as_millis());
+    let _ = counted;
 }
 
 /// A full index check that found nothing to rebuild but took long (a frame's budget is ~16 ms) is logged.
@@ -977,7 +991,7 @@ impl Hooks for Mod {
             }
             let over = window::hovered_focus(j, at).or_else(|| window::hovered_fluid(j, at).map(Focus::Fluid))
                 .or_else(|| match j.target_at(at) {
-                    Some(state::Target::Bookmark(i)) => j.bookmarks.get(i).map(|k| Focus::Item(*k)),
+                    Some(state::Target::Bookmark(i)) => j.bookmark_focus(i),
                     _ => None,
                 });
             if j.window.is_none() {
@@ -1020,7 +1034,17 @@ impl Hooks for Mod {
                     j.window = j.history.pop();
                 }
                 _ => {
-                    if let (Some(act), Some(f)) = (act, over.clone()) {
+                    // The bookmark key over a recipe's arrow or "+": a recipe bookmark (Java JEI's recipe bookmarks).
+                    let card = match j.target_at(at) {
+                        Some(state::Target::Card(i)) => j.recipe_bookmark_of(i),
+                        Some(state::Target::Plus(_, recipe, _)) => {
+                            j.cards.iter().position(|c| c.recipe == recipe).and_then(|i| j.recipe_bookmark_of(i))
+                        }
+                        _ => None,
+                    };
+                    if let (Some(KeyAct::Bookmark), Some((item, recipe))) = (act, card) {
+                        j.toggle_bookmark_of(item, &recipe);
+                    } else if let (Some(act), Some(f)) = (act, over.clone()) {
                         act_on(j, act, f);
                     } else if let Some(item) = over.as_ref().and_then(Focus::item)
                         && guide(host, event.key, item)
@@ -1168,6 +1192,7 @@ let line = line.trim_start_matches('/');
         } else if rest == "bookmarks clear" {
             with(|j| {
                 j.bookmarks.clear();
+                j.bookmark_recipes.clear();
                 j.actions.push(Action::SaveBookmarks);
             });
         } else {
