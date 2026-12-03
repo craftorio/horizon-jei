@@ -9,6 +9,10 @@ Look up how any item is made and what it is used for, from an item list beside y
 
 A port of [Just Enough Items](https://github.com/mezz/JustEnoughItems) by mezz to [Sunrise](https://playsunrise.net) (Minecraft Java 26.3), under the original's licence (MIT, in `LICENSE`; see `NOTICE`). One native mod on Sunrise's mod API; the code is a rewrite, not the Java mod.
 
+Standalone replacement for the bundled JEI. Choose a post-cutover Sunrise Dev
+build and an exact matching JEI release. Add-ons with a JEI integration need a
+version built against the standalone API.
+
 What it does:
 
 - An item list with search beside container screens, fluids included, with `@mod`, `#tag`, `$tooltip` and `%tab` searches.
@@ -24,8 +28,8 @@ What it does:
 - With the optional `guideme` library, W over an item opens its guide page.
 """
 authors = ["Sunrise port: Joeypc6", "mezz"]
-homepage = "https://github.com/Joeypc6/JEI-Sunrise"
-issues = "https://github.com/Joeypc6/JEI-Sunrise/issues"
+homepage = "https://github.com/sunrise-org/jei"
+issues = "https://github.com/sunrise-org/jei/issues"
 categories = ["utility"]
 
 [[screenshots]]

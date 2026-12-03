@@ -6,11 +6,23 @@ Just Enough Items (mezz, MIT; see `LICENSE`, `NOTICE`) as a native mod on Sunris
 no `[[inject]]`, no game internals. It is a rewrite on Sunrise's own recipe-viewer APIs, not a copy of the Java mod.
 
 - **Mod ID**: `jei`.
-- **SDK baseline**: Minecraft 26.3, Sunrise Dev `814d486`. This branch is being prepared for the
-  cutover to an external native mod. A Sunrise build that still bundles `jei` already owns that
-  mod ID. Use a matching post-removal SDK before installing this package.
+- **SDK baseline**: Minecraft 26.3, cutover validation SDK `83d68d2`. This commit is the
+  candidate tested alongside [Sunrise #7998](https://github.com/sunrise-org/sunrise/pull/7998).
+  The first public release must pin the SDK for the actual public Dev build that removes bundled JEI.
 - **Optional integration**: GuideME opens guide pages with W over supported items. JEI's recipe and
   ingredient views work independently.
+
+## Switching to standalone JEI
+
+For the public cutover, choose a Sunrise build that no longer bundles JEI. In the
+launcher, add JEI from the [Sunrise organization repository](https://github.com/sunrise-org/jei)
+through Discover once the matching signed release is listed. Rebuild the native
+mods before opening the world. Install compatible versions of add-ons with JEI
+integrations at the same time.
+
+The mod ID is still `jei`. Profiles on Dev `814d486` should keep the bundled
+edition. Add-ons that link to the bundled `26.3` library need to target the
+standalone `0.5` API before joining the cutover.
 
 ## Screenshots
 

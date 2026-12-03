@@ -18,6 +18,6 @@ guideme = { version = "^0.1", optional = true }
 
 [native]
 game = "26.3"
-# Pinned to Sunrise Dev 814d486.
-sunrise = "814d486a73389a36d02a4e5b1e04e43edd13a439"
+# Validation SDK from the Sunrise standalone JEI cutover (sunrise-org/sunrise#7998).
+sunrise = "83d68d2e1570250f45b851062b69469d739fe6a2"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
