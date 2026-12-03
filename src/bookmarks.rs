@@ -8,26 +8,59 @@ use crate::view::Focus;
 use mod_api::*;
 
 const FILE: &str = "jei/bookmarks.txt";
+const BUNDLED_FILE: &str = "jei/bookmarks.json";
 const ROWS: usize = 12;
 const COLUMNS: usize = 2;
 
 pub(crate) fn load(jei: &mut Jei, host: &dyn Host) {
-    if jei.bookmarks_loaded {
+    if jei.bookmarks_loaded || jei.built.is_none() {
         return;
     }
     jei.bookmarks_loaded = true;
-    if let Ok(bytes) = std::fs::read(host.config_dir().join(FILE)) {
-        // `<item id>` a line, or `<item id>\t<recipe id>` for a recipe bookmark.
-        let (items, recipes): (Vec<ItemKey>, Vec<String>) = String::from_utf8_lossy(&bytes)
+    let config = host.config_dir();
+    let entries: Vec<_> = match std::fs::read(config.join(FILE)) {
+        // A line is an item ID or an item ID followed by a tab and a recipe ID.
+        Ok(bytes) => String::from_utf8_lossy(&bytes)
             .lines()
-            .filter_map(|l| {
-                let (id, recipe) = l.trim().split_once('\t').unwrap_or((l.trim(), ""));
-                Some((*jei.ids.get(id.trim())?, recipe.trim().to_owned()))
+            .map(|line| {
+                let line = line.trim();
+                let (id, recipe) = line.split_once('\t').unwrap_or((line, ""));
+                (id.trim().to_owned(), recipe.trim().to_owned())
             })
-            .unzip();
-        jei.bookmarks = items;
-        jei.bookmark_recipes = recipes;
-    }
+            .collect(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => std::fs::read(config.join(BUNDLED_FILE))
+            .map(|bytes| bundled_bookmarks(&bytes))
+            .unwrap_or_default(),
+        Err(_) => return,
+    };
+    (jei.bookmarks, jei.bookmark_recipes) = entries
+        .into_iter()
+        .filter_map(|(id, recipe)| Some((*jei.ids.get(&id)?, recipe)))
+        .unzip();
+}
+
+fn bundled_bookmarks(bytes: &[u8]) -> Vec<(String, String)> {
+    let Ok(entries) = mod_api::serde_json::from_slice::<Vec<mod_api::serde_json::Value>>(bytes) else {
+        return Vec::new();
+    };
+    entries
+        .iter()
+        .filter_map(|entry| {
+            let (item, recipe) = match entry["kind"].as_str()? {
+                "item" => (entry["id"].as_str()?, ""),
+                "recipe" => {
+                    let recipe = entry["recipe_id"].as_str()?;
+                    if recipe.is_empty() || recipe.chars().any(char::is_control) {
+                        return None;
+                    }
+                    (entry["output_item"].as_str()?, recipe)
+                }
+                // The standalone bookmark bar represents items and item-output recipes.
+                _ => return None,
+            };
+            Some((item.to_owned(), recipe.to_owned()))
+        })
+        .collect()
 }
 
 pub(crate) fn save(jei: &Jei, host: &dyn Host) {
@@ -147,4 +180,30 @@ pub(crate) fn release(jei: &mut Jei, at: [f32; 2]) -> bool {
         None => {}
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bundled_item_and_recipe_bookmarks_keep_their_order() {
+        let entries = bundled_bookmarks(br#"[
+            {"kind":"item","id":"minecraft:iron_ingot"},
+            {"kind":"fluid","id":"minecraft:water","amount":1000},
+            {"kind":"recipe","recipe_type":"minecraft:crafting","recipe_id":"minecraft:stick","output_item":"minecraft:stick"},
+            {"kind":"recipe","recipe_id":"","output_item":"minecraft:gold_ingot"},
+            {"kind":"item","id":"minecraft:diamond"}
+        ]"#);
+        assert_eq!(entries, vec![
+            ("minecraft:iron_ingot".to_owned(), String::new()),
+            ("minecraft:stick".to_owned(), "minecraft:stick".to_owned()),
+            ("minecraft:diamond".to_owned(), String::new()),
+        ]);
+    }
+
+    #[test]
+    fn invalid_bundled_json_leaves_the_list_empty() {
+        assert!(bundled_bookmarks(b"[{").is_empty());
+    }
 }

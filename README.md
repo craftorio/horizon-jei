@@ -24,6 +24,12 @@ The mod ID is still `jei`. Profiles on Dev `814d486` should keep the bundled
 edition. Add-ons that link to the bundled `26.3` library need to target the
 standalone `0.5` API before joining the cutover.
 
+If you have no standalone `config/jei/bookmarks.txt`, JEI reads item and
+item-output recipe bookmarks from the bundled edition's
+`config/jei/bookmarks.json`. The original JSON stays intact and standalone JEI
+writes its own text file when you edit a bookmark. An existing text file takes
+precedence. Fluid bookmarks stay in the original JSON.
+
 ## Screenshots
 
 | | |
