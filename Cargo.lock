@@ -185,7 +185,7 @@ dependencies = [
 
 [[package]]
 name = "mod-jei"
-version = "0.5.7"
+version = "0.5.8"
 dependencies = [
  "miniz_oxide",
  "sunrise-mod-api",

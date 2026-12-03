@@ -7,10 +7,10 @@ api = "0.2"
 side = "both"
 capabilities = ["registries"]
 license = "MIT"
-license_url = "https://github.com/Joeypc6/JEI-Sunrise/blob/main/LICENSE"
+license_url = "https://github.com/sunrise-org/jei/blob/main/LICENSE"
 credits = "Sunrise port by Joeypc6, based on Just Enough Items by mezz (MIT)."
-homepage = "https://github.com/Joeypc6/JEI-Sunrise"
-issues = "https://github.com/Joeypc6/JEI-Sunrise/issues"
+homepage = "https://github.com/sunrise-org/jei"
+issues = "https://github.com/sunrise-org/jei/issues"
 
 [dependencies]
 # W over an item in the panel or the recipe window opens its guide page when GuideME is installed.
@@ -18,6 +18,6 @@ guideme = { version = "^0.1", optional = true }
 
 [native]
 game = "26.3"
-# Pinned to Sunrise Dev 2026-11-26 (ba1f24e).
-sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+# Pinned to Sunrise Dev 814d486.
+sunrise = "814d486a73389a36d02a4e5b1e04e43edd13a439"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
