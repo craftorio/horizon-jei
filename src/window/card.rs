@@ -48,8 +48,9 @@ pub(crate) fn draw_card(
                 missing = check.missing_cells.clone();
             }
             plus = Some((Some(display), check.result));
-        } else if jei.unchecked.contains(&display) {
-            // Not in the player's recipe book: no dry run, the server's transfer answers the click.
+        } else {
+            // No dry run answer: the recipe is not in the player's book, or the server does not check this menu
+            // (Horizon's crafting table). "+" shows unchecked; the server's transfer answers the click.
             plus = Some((None, RecipeTransferResult::Moves));
         }
     } else if let Some(menu) = jei

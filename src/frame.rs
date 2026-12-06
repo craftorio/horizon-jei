@@ -40,11 +40,8 @@ pub(crate) fn frame_pre(host: &mut dyn ClientHost, _event: &mut RenderFramePreEv
                 for (display, recipe) in list {
                     // Horizon's dry run takes the recipe book's number: a recipe the player's book does not
                     // hold gets no check (its "+" still works, without the missing inputs marked).
-                    let Some(book) = host.recipe_book_ids(&recipe).first().copied() else {
-                        with(|j| j.unchecked.insert(display));
-                        continue;
-                    };
-                    if let Some(check) = host.transfer_recipe_check(book) {
+                    let book = host.recipe_book_ids(&recipe).first().copied();
+                    if let Some(check) = book.and_then(|b| host.transfer_recipe_check(b)) {
                         with(|j| j.checks.insert(display, check));
                     }
                 }
