@@ -420,7 +420,7 @@ fn slow_note(what: &str, counted: std::time::Duration, total: std::time::Duratio
     }
 }
 
-#[mod_api::sunrise_mod]
+#[mod_api::horizon_mod]
 impl Hooks for Mod {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         for (id, key, label) in [

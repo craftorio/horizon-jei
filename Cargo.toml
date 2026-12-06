@@ -2,9 +2,14 @@
 name = "mod-jei"
 version = "0.5.8"
 edition = "2024"
+license = "MIT"
+publish = false
 
 [dependencies]
-# The pinned SDK's API crate (`cargo sunrise-mod` fetches it into .sunrise/sdk/).
-sunrise-mod-api = { path = ".sunrise/sdk/api/crates/sunrise-mod-api" }
+# The mod API of the craftorio/horizon checkout beside this one, the one the shipped game is built from.
+horizon-mod-api = { path = "../horizon/crates/horizon-mod-api" }
 # Inflates structure templates (gzipped NBT) for World Gen's "in structures" lines.
 miniz_oxide = "0.8"
+
+# A mod is its own project, not a member of any workspace.
+[workspace]

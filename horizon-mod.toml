@@ -1,0 +1,18 @@
+id = "jei"
+name = "Just Enough Items"
+version = "0.5.8"
+description = "Just Enough Items: the item list and search in the game's own panel, R/U recipes and uses, the recipe window, \"+\" transfer and bookmarks, with a data-driven API for other mods' recipe categories."
+authors = ["Joeypc6", "mezz", "Craftorio"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+license = "MIT"
+license_url = "https://github.com/craftorio/horizon-jei/blob/horizon/LICENSE"
+credits = "Port of JEI for Sunrise by Joeypc6 (sunrise-org/jei 0.5.8, MIT), based on Just Enough Items by mezz (MIT). Ported to Horizon by Craftorio."
+homepage = "https://github.com/craftorio/horizon-jei"
+issues = "https://github.com/craftorio/horizon-jei/issues"
+
+[native]
+game = "26.3"
+horizon = "45808d079bd901afb42d0715a777a9e3627a306d"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"

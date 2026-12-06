@@ -23,3 +23,8 @@ The recipe window, the Mob Drops and World Gen pages and the creative panel (mix
 JEI kit of the Horizon ports by Joeypc6, who wrote them and contributes them here under this repository's MIT
 License (the ports' own licences cover their other code; none of it is in these files). The source pages follow Just Enough Resources by way2muchnoise (MIT),
 https://github.com/way2muchnoise/JustEnoughResources.
+
+Craftorio's Horizon port (the `horizon` branch of craftorio/horizon-jei) adapts
+sunrise-org/jei 0.5.8 by Joeypc6 (MIT) to the Horizon mod API. Only the mod's own
+MIT code is used; no code of the Sunrise engine is in it. Our changes are under
+the same MIT License.

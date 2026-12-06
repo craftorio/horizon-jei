@@ -42,7 +42,7 @@ pub(crate) fn panel(draw: &mut dyn DrawContext, r: [f32; 4]) {
 }
 
 pub(crate) fn slot_frame(draw: &mut dyn DrawContext, at: [f32; 2]) {
-    if !draw.sprite("sunrise/jei/slot", [0.0, 0.0, 18.0, 18.0], [at[0], at[1], 18.0, 18.0], None) {
+    if !draw.sprite("horizon/jei/slot", [0.0, 0.0, 18.0, 18.0], [at[0], at[1], 18.0, 18.0], None) {
         draw.fill([at[0], at[1], 18.0, 18.0], 0xFF37_3737);
         draw.fill([at[0] + 1.0, at[1] + 1.0, 17.0, 17.0], 0xFFFF_FFFF);
         draw.fill([at[0] + 1.0, at[1] + 1.0, 16.0, 16.0], 0xFF8B_8B8B);
@@ -156,12 +156,12 @@ pub(crate) fn button(draw: &mut dyn DrawContext, r: [f32; 4], hover: bool, enabl
 
 #[allow(dead_code)]
 fn button_sprite(draw: &mut dyn DrawContext, r: [f32; 4], hover: bool, enabled: bool) {
-    let name = if !enabled { "sunrise/jei/button_disabled_v2" } else if hover { "sunrise/jei/button_highlight_v2" } else { "sunrise/jei/button_enabled_v2" };
+    let name = if !enabled { "horizon/jei/button_disabled_v2" } else if hover { "horizon/jei/button_highlight_v2" } else { "horizon/jei/button_enabled_v2" };
     draw.gui_nine_slice(name, r, 0xFFFF_FFFF);
 }
 
 fn arrow_icon(draw: &mut dyn DrawContext, at: [f32; 2], next: bool) {
-    let name = if next { "sunrise/jei/icons/arrow_next_v2" } else { "sunrise/jei/icons/arrow_previous_v2" };
+    let name = if next { "horizon/jei/icons/arrow_next_v2" } else { "horizon/jei/icons/arrow_previous_v2" };
     if !draw.sprite(name, [0.0, 0.0, 9.0, 7.0], [at[0], at[1], 9.0, 7.0], None) {
         draw.text(if next { ">" } else { "<" }, at, 0xFFFF_FFFF, true);
     }
