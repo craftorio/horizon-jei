@@ -133,6 +133,25 @@ pub(crate) fn jei_command(_host: &mut dyn ClientHost, line: &str) -> Flow {
                 .join(", ")
         });
         let _ = _host.chat_line(Text::literal(format!("[jei] cards: {per}")));
+        // The open window's cards and what decides their "+".
+        let plus = with(|j| {
+            let shown: Vec<String> = j
+                .window
+                .as_ref()
+                .map(|w| {
+                    w.tabs
+                        .iter()
+                        .flat_map(|(_, cards)| cards.iter().take(2))
+                        .copied()
+                        .collect::<Vec<usize>>()
+                })
+                .unwrap_or_default()
+                .iter()
+                .map(|ci| format!("{} transfer {}", j.cards[*ci].recipe, j.cards[*ci].transfer))
+                .collect();
+            format!("[jei] plus: creative {} menu {:?} cards {shown:?}", j.creative, j.menu)
+        });
+        let _ = _host.chat_line(Text::literal(plus));
         let kinds = ["minecraft:crafting", "minecraft:smithing", "minecraft:smelting"]
             .iter()
             .map(|k| format!("{k} {}", _host.recipes_of_type(k).len()))

@@ -39,20 +39,23 @@ pub(crate) fn draw_card(
     let screen_plus = crate::api::screen_transfer_for(&jei.screen_plus, &jei.categories[card.category].id);
     if screen_plus.is_some() {
         plus = Some((None, RecipeTransferResult::Moves));
-    } else if card.transfer
-        && let Some(display) = displays::of(&card.recipe)
-    {
-        checks.push((display, card.recipe.clone()));
-        if let Some(check) = jei.checks.get(&display) {
-            if check.result == RecipeTransferResult::Missing {
-                missing = check.missing_cells.clone();
+    } else if card.transfer && !jei.creative {
+        let display = displays::of(&card.recipe);
+        let check = display.and_then(|d| {
+            checks.push((d, card.recipe.clone()));
+            jei.checks.get(&d)
+        });
+        plus = Some(match check {
+            Some(check) => {
+                if check.result == RecipeTransferResult::Missing {
+                    missing = check.missing_cells.clone();
+                }
+                (display, check.result)
             }
-            plus = Some((Some(display), check.result));
-        } else {
-            // No dry run answer: the recipe is not in the player's book, or the server does not check this menu
-            // (Horizon's crafting table). "+" shows unchecked; the server's transfer answers the click.
-            plus = Some((None, RecipeTransferResult::Moves));
-        }
+            // No dry run answer: the recipe has no display number, or it is not in the player's book (Horizon's
+            // dry run takes the book's number). "+" shows unchecked; the server's transfer answers the click.
+            None => (None, RecipeTransferResult::Moves),
+        });
     } else if let Some(menu) = jei
         .menu
         .clone()
