@@ -11,80 +11,17 @@ use crate::extra_areas::Grid;
 use crate::state::{Jei, Target, inside};
 use mod_api::*;
 
+mod layout;
+#[cfg(test)]
+mod tests;
+
+pub(crate) use layout::*;
+
 const CELL: f32 = 18.0;
 /// The page row's height above the grid, and the search box's below it.
 const NAV: f32 = 20.0;
 const SEARCH: f32 = 20.0;
 const MARGIN: f32 = 4.0;
-
-/// Where the list sits this frame: its whole rect, the grid and its usable cells, the page row's buttons and the search
-/// box. None when there is no room beside the screen.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Layout {
-    pub rect: [f32; 4],
-    pub grid: Grid,
-    pub cells: Vec<usize>,
-    pub prev: [f32; 4],
-    pub next: [f32; 4],
-    pub search: [f32; 4],
-}
-
-/// The list's layout right of `screen` on a GUI of size `gui`, around `areas`.
-pub(crate) fn layout(screen: [f32; 4], gui: [f32; 2], areas: &[[f32; 4]]) -> Option<Layout> {
-    let left = screen[0] + screen[2] + MARGIN;
-    let width = gui[0] - MARGIN - left;
-    let columns = (width / CELL).floor() as usize;
-    let top = MARGIN + NAV;
-    let bottom = gui[1] - MARGIN - SEARCH - 2.0;
-    let rows = ((bottom - top) / CELL).floor() as usize;
-    if columns == 0 || rows == 0 {
-        return None;
-    }
-    let grid_w = columns as f32 * CELL;
-    let x = (left + (width - grid_w) / 2.0).floor();
-    let grid = Grid {
-        origin: [x, top],
-        columns,
-        rows,
-        cell: CELL,
-    };
-    // Areas grown by 2 pixels: a panel's shadow or border (the effects panel's) never touches an item.
-    let padded: Vec<[f32; 4]> = areas
-        .iter()
-        .map(|a| [a[0] - 2.0, a[1] - 2.0, a[2] + 4.0, a[3] + 4.0])
-        .collect();
-    let cells = grid.open_cells(&padded);
-    // The page row keeps clear of the areas too: "<" moves right past any that covers it.
-    let mut prev_x = x;
-    while let Some(a) = areas
-        .iter()
-        .find(|&&a| crate::extra_areas::overlaps([prev_x, MARGIN, 13.0, 13.0], a))
-    {
-        prev_x = (a[0] + a[2] + 1.0).ceil();
-        if prev_x > x + grid_w - 40.0 {
-            prev_x = x;
-            break;
-        }
-    }
-    Some(Layout {
-        rect: [x, MARGIN, grid_w, gui[1] - 2.0 * MARGIN],
-        grid,
-        cells,
-        prev: [prev_x, MARGIN, 13.0, 13.0],
-        next: [x + grid_w - 13.0, MARGIN, 13.0, 13.0],
-        // Room for the options button right of the box (`options::button_rect`).
-        search: [x, gui[1] - MARGIN - SEARCH, grid_w - SEARCH - 2.0, SEARCH],
-    })
-}
-
-/// The number of pages `count` items take in `per_page` cells (at least one).
-pub(crate) fn pages(count: usize, per_page: usize) -> usize {
-    if per_page == 0 {
-        1
-    } else {
-        count.div_ceil(per_page).max(1)
-    }
-}
 
 /// What a page is made from: (the layout's rect and size, the areas kept clear, the page, the list's generation).
 type PageKey = (([f32; 4], [f32; 2]), Vec<[f32; 4]>, usize, u64);
@@ -396,43 +333,4 @@ pub(crate) fn typed(jei: &mut Jei, ch: char) -> bool {
         jei.set_search(s);
     }
     true
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The list fills the room right of the screen: whole cells, centred, the page row above and the search box below;
-    /// a column an area covers takes no items.
-    #[test]
-    fn the_grid_fills_the_room_beside_the_screen_and_skips_areas() {
-        let screen = [126.0, 20.0, 195.0, 220.0];
-        let l = layout(screen, [448.0, 252.0], &[]).unwrap();
-        assert_eq!(l.grid.columns, 6);
-        assert_eq!(l.grid.rows, 11);
-        assert_eq!(l.cells.len(), 66);
-        assert!(l.grid.origin[0] >= screen[0] + screen[2]);
-        assert_eq!(l.search[1] + l.search[3], 248.0);
-        // AE2's view cell column over the grid's first column.
-        let column = [l.grid.origin[0] - 2.0, 20.0, 20.0, 100.0];
-        let skipped = layout(screen, [448.0, 252.0], &[column]).unwrap();
-        assert!(skipped.cells.len() < 66);
-        assert!(
-            skipped
-                .cells
-                .iter()
-                .all(|&n| !crate::extra_areas::overlaps(skipped.grid.cell_rect(n), column))
-        );
-        // A panel reaching the page row pushes "<" right of it.
-        let tall = [l.grid.origin[0] - 2.0, 2.0, 20.0, 100.0];
-        let pushed = layout(screen, [448.0, 252.0], &[tall]).unwrap();
-        assert!(!crate::extra_areas::overlaps(pushed.prev, tall));
-        assert!(pushed.prev[0] < pushed.next[0]);
-        assert_eq!(layout([0.0, 0.0, 440.0, 252.0], [448.0, 252.0], &[]), None);
-    }
-
-    #[test]
-    fn pages_round_up() {
-        assert_eq!([pages(0, 60), pages(60, 60), pages(61, 60), pages(5, 0)], [1, 1, 2, 1]);
-    }
 }
