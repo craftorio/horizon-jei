@@ -1,4 +1,28 @@
-# JEI for Sunrise
+# Just Enough Items for Horizon (Craftorio)
+
+This branch (`horizon`) of craftorio/horizon-jei ports sunrise-org/jei 0.5.8 by Joeypc6 (MIT) to the mod API of
+Craftorio's Horizon fork. `main` stays a copy of upstream, so their updates can be merged into `horizon`. The text
+after this section is upstream's and describes the Sunrise build.
+
+- **Mod ID**: `jei`, name "Just Enough Items", side `both`, MIT (`LICENSE`, `NOTICE`).
+- **Engine**: Horizon `45808d0` (`[native] horizon` in `horizon-mod.toml`).
+- **Checks**: `make check` (files of at most 400 lines, `cargo fmt`, clippy with `-D warnings`, tests).
+
+What is different from upstream:
+
+| Upstream (Sunrise API) | Here (Horizon API) |
+|---|---|
+| `Tags::item_tag_names` for `#` search | `item_tags.rs`: tag name to items from `Tags::item_tags`, made again after `tags_updated` |
+| `host.config_dir()` for bookmarks, hidden items, options | `files.rs` over `ConfigHost::config_files` (`config/jei/`) |
+| `Command::executes_client` | `register_client_commands` lists the usages; the `command` hook runs them |
+| `host.potions()` | the `minecraft:potion` registry (`registry_entries`) |
+| Creative tabs (`creative_tabs`): the list's items and order, `%` search | Horizon has none: every item in registry order, without the technical items; `%` finds nothing |
+| `transfer_recipe_check(recipe id)` | `recipe_book_ids` first: a recipe the player's book does not hold gets no check of missing items |
+
+Left out for now: GuideME (W over an item, the `/jei` menu: `/jei` says the commands in chat), the creative give and
+cheat mode (our server is survival), and the fluid entries of the list.
+
+## Upstream: JEI for Sunrise
 
 <p align="center"><img src="docs/images/icon.png" alt="JEI" width="128"></p>
 
