@@ -17,7 +17,7 @@ What is different from upstream:
 | `Command::executes_client` | `register_client_commands` lists the usages; the `command` hook runs them |
 | `host.potions()` | the `minecraft:potion` registry (`registry_entries`) |
 | Creative tabs (`creative_tabs`): the list's items and order, `%` search | Horizon has none: every item in registry order, without the technical items; `%` finds nothing |
-| `transfer_recipe_check(recipe id)` | `recipe_book_ids` first: a recipe the player's book does not hold gets no check of missing items |
+| `transfer_recipe_check(recipe id)` | `recipe_book_ids` first: a recipe the player's book does not hold gets no check of missing items; its "+" shows unchecked and the server's transfer answers the click |
 
 Left out for now: GuideME (W over an item, the `/jei` menu: `/jei` says the commands in chat), the creative give and
 cheat mode (our server is survival), and the fluid entries of the list.
