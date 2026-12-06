@@ -52,13 +52,20 @@ struct Handlers {
     global: Vec<(String, ExtraAreasFn)>,
 }
 
-static HANDLERS: Mutex<Handlers> = Mutex::new(Handlers { by_menu: Vec::new(), global: Vec::new() });
+static HANDLERS: Mutex<Handlers> = Mutex::new(Handlers {
+    by_menu: Vec::new(),
+    global: Vec::new(),
+});
 
 /// Reports the extra areas of the screens of menu type `menu` (`ScreenView::menu`, such as `ae2:inscriber`).
 /// JEI's `IGuiContainerHandler.getGuiExtraAreas`. Registering the same menu type and function again does nothing.
 pub fn register_gui_extra_areas(menu: &str, areas: ExtraAreasFn) {
     let mut h = HANDLERS.lock().unwrap_or_else(|e| e.into_inner());
-    if !h.by_menu.iter().any(|(m, f)| m == menu && std::ptr::fn_addr_eq(*f, areas)) {
+    if !h
+        .by_menu
+        .iter()
+        .any(|(m, f)| m == menu && std::ptr::fn_addr_eq(*f, areas))
+    {
         h.by_menu.push((menu.to_owned(), areas));
     }
 }
@@ -68,7 +75,11 @@ pub fn register_gui_extra_areas(menu: &str, areas: ExtraAreasFn) {
 /// function again does nothing.
 pub fn register_global_extra_areas(owner: &str, areas: ExtraAreasFn) {
     let mut h = HANDLERS.lock().unwrap_or_else(|e| e.into_inner());
-    if !h.global.iter().any(|(o, f)| o == owner && std::ptr::fn_addr_eq(*f, areas)) {
+    if !h
+        .global
+        .iter()
+        .any(|(o, f)| o == owner && std::ptr::fn_addr_eq(*f, areas))
+    {
         h.global.push((owner.to_owned(), areas));
     }
 }
@@ -96,12 +107,20 @@ pub(crate) fn areas(host: &dyn ClientHost, screen: &ScreenView<'_>) -> Vec<[f32;
 /// `screen_exclusion_areas` hook, which the game answers together), "jei:<menu>" for a per-menu handler, and
 /// "jei:<owner>" for a global one.
 pub(crate) fn areas_labelled(host: &dyn ClientHost, screen: &ScreenView<'_>) -> Vec<([f32; 4], String)> {
-    let (by_menu, global): (Vec<(String, ExtraAreasFn)>, Vec<(String, ExtraAreasFn)>) = {
+    type Named = Vec<(String, ExtraAreasFn)>;
+    let (by_menu, global): (Named, Named) = {
         let h = HANDLERS.lock().unwrap_or_else(|e| e.into_inner());
-        let by_menu = screen.menu.map(|menu| h.by_menu.iter().filter(|(m, _)| m == menu).cloned().collect()).unwrap_or_default();
+        let by_menu = screen
+            .menu
+            .map(|menu| h.by_menu.iter().filter(|(m, _)| m == menu).cloned().collect())
+            .unwrap_or_default();
         (by_menu, h.global.clone())
     };
-    let mut out: Vec<([f32; 4], String)> = host.screen_exclusion().into_iter().map(|a| (a, "game".to_owned())).collect();
+    let mut out: Vec<([f32; 4], String)> = host
+        .screen_exclusion()
+        .into_iter()
+        .map(|a| (a, "game".to_owned()))
+        .collect();
     for (who, f) in by_menu.into_iter().chain(global) {
         out.extend(f(host, screen).into_iter().map(|a| (a, format!("jei:{who}"))));
     }
@@ -155,7 +174,12 @@ mod tests {
     const CELL: f32 = 18.0;
 
     fn grid() -> Grid {
-        Grid { origin: [400.0, 30.0], columns: 9, rows: 20, cell: CELL }
+        Grid {
+            origin: [400.0, 30.0],
+            columns: 9,
+            rows: 20,
+            cell: CELL,
+        }
     }
 
     /// No area: every cell, in order.

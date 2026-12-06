@@ -64,7 +64,14 @@ pub(crate) enum Group {
 }
 
 impl Group {
-    const ALL: [Group; 6] = [Group::Chest, Group::Archaeology, Group::Fishing, Group::Barter, Group::Shearing, Group::Other];
+    const ALL: [Group; 6] = [
+        Group::Chest,
+        Group::Archaeology,
+        Group::Fishing,
+        Group::Barter,
+        Group::Shearing,
+        Group::Other,
+    ];
     fn code(self) -> u8 {
         self as u8
     }
@@ -147,7 +154,11 @@ struct Test {
     flags: u8,
 }
 
-const YES: Test = Test { pass: true, chance: 1.0, flags: 0 };
+const YES: Test = Test {
+    pass: true,
+    chance: 1.0,
+    flags: 0,
+};
 
 /// Whether a loot condition's tool predicate matches the tool a source is read for.
 fn tool_matches(v: &Value, tool: Tool) -> bool {
@@ -167,33 +178,68 @@ fn condition(v: &Value, tool: Tool, depth: u32) -> Test {
     // A named predicate: the tools are all a page needs of them.
     if let Value::String(name) = v {
         return match (name.contains("silk_touch"), name.contains("shear")) {
-            (true, _) => Test { pass: tool == Tool::Silk, ..YES },
-            (_, true) => Test { pass: tool == Tool::Shears, ..YES },
+            (true, _) => Test {
+                pass: tool == Tool::Silk,
+                ..YES
+            },
+            (_, true) => Test {
+                pass: tool == Tool::Shears,
+                ..YES
+            },
             _ => Test { flags: MAYBE, ..YES },
         };
     }
-    let kind = v.get("type").or_else(|| v.get("condition")).and_then(Value::as_str).unwrap_or("").trim_start_matches("minecraft:");
+    let kind = v
+        .get("type")
+        .or_else(|| v.get("condition"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim_start_matches("minecraft:");
     let list = |key: &str| v.get(key).and_then(Value::as_array).map_or(&[][..], |a| a.as_slice());
     match kind {
-        "random_chance" => Test { chance: v.get("chance").map_or(1.0, average), ..YES },
-        "random_chance_with_enchanted_bonus" => {
-            Test { chance: v.get("unenchanted_chance").map_or(1.0, average), flags: LOOTING, ..YES }
-        }
+        "random_chance" => Test {
+            chance: v.get("chance").map_or(1.0, average),
+            ..YES
+        },
+        "random_chance_with_enchanted_bonus" => Test {
+            chance: v.get("unenchanted_chance").map_or(1.0, average),
+            flags: LOOTING,
+            ..YES
+        },
         "table_bonus" => Test {
-            chance: v.get("chances").and_then(Value::as_array).and_then(|c| c.first()).map_or(1.0, average),
+            chance: v
+                .get("chances")
+                .and_then(Value::as_array)
+                .and_then(|c| c.first())
+                .map_or(1.0, average),
             flags: FORTUNE,
             ..YES
         },
         "killed_by_player" => Test { flags: PLAYER, ..YES },
-        "match_tool" => Test { pass: tool_matches(v, tool), ..YES },
+        "match_tool" => Test {
+            pass: tool_matches(v, tool),
+            ..YES
+        },
         "survives_explosion" => YES,
         "block_state_property" | "match_block" => Test { flags: STATE, ..YES },
         "inverted" => {
             let t = v.get("term").map_or(YES, |t| condition(t, tool, depth + 1));
-            if t.flags & (MAYBE | STATE) != 0 { t } else { Test { pass: !t.pass, chance: 1.0, flags: t.flags } }
+            if t.flags & (MAYBE | STATE) != 0 {
+                t
+            } else {
+                Test {
+                    pass: !t.pass,
+                    chance: 1.0,
+                    flags: t.flags,
+                }
+            }
         }
         "any_of" => {
-            let mut out = Test { pass: false, chance: 0.0, flags: 0 };
+            let mut out = Test {
+                pass: false,
+                chance: 0.0,
+                flags: 0,
+            };
             for t in list("terms").iter().map(|t| condition(t, tool, depth + 1)) {
                 if t.pass {
                     out.pass = true;
@@ -221,15 +267,26 @@ fn all(list: &[Value], tool: Tool, depth: u32) -> Test {
 
 /// An entry's or pool's conditions, tested together.
 fn conditions(v: &Value, tool: Tool) -> Test {
-    let mut out = v.get("conditions").and_then(Value::as_array).map_or(YES, |l| all(l, tool, 0));
+    let mut out = v
+        .get("conditions")
+        .and_then(Value::as_array)
+        .map_or(YES, |l| all(l, tool, 0));
     match v.get("condition") {
         Some(Value::Array(l)) => {
             let t = all(l, tool, 0);
-            out = Test { pass: out.pass && t.pass, chance: out.chance * t.chance, flags: out.flags | t.flags };
+            out = Test {
+                pass: out.pass && t.pass,
+                chance: out.chance * t.chance,
+                flags: out.flags | t.flags,
+            };
         }
         Some(c) => {
             let t = condition(c, tool, 0);
-            out = Test { pass: out.pass && t.pass, chance: out.chance * t.chance, flags: out.flags | t.flags };
+            out = Test {
+                pass: out.pass && t.pass,
+                chance: out.chance * t.chance,
+                flags: out.flags | t.flags,
+            };
         }
         None => {}
     }
@@ -251,7 +308,13 @@ fn count_of(v: &Value, got: &mut Got) {
     let lists = [v.get("functions"), v.get("modifier")];
     let list = lists.iter().flatten().filter_map(|l| l.as_array()).flatten().chain(one);
     for f in list {
-        match f.get("type").or_else(|| f.get("function")).and_then(Value::as_str).unwrap_or("").trim_start_matches("minecraft:") {
+        match f
+            .get("type")
+            .or_else(|| f.get("function"))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim_start_matches("minecraft:")
+        {
             "set_count" => {
                 let (low, high, chance) = f.get("count").map_or((1, 1, 1.0), range);
                 if f.get("add").and_then(Value::as_bool) == Some(true) {
@@ -280,12 +343,25 @@ fn entry(v: &Value, tables: &HashMap<String, Value>, tool: Tool, depth: u32, out
         return false;
     }
     let start = out.len();
-    let kind = v.get("type").and_then(Value::as_str).unwrap_or("").trim_start_matches("minecraft:");
-    let children = v.get("children").and_then(Value::as_array).map_or(&[][..], |c| c.as_slice());
+    let kind = v
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim_start_matches("minecraft:");
+    let children = v
+        .get("children")
+        .and_then(Value::as_array)
+        .map_or(&[][..], |c| c.as_slice());
     match kind {
         "item" => {
             if let Some(name) = v.get("name").and_then(Value::as_str) {
-                let mut got = Got { item: qualify(name), chance: 1.0, low: 1, high: 1, flags: 0 };
+                let mut got = Got {
+                    item: qualify(name),
+                    chance: 1.0,
+                    low: 1,
+                    high: 1,
+                    flags: 0,
+                };
                 count_of(v, &mut got);
                 out.push(got);
             }
@@ -293,7 +369,13 @@ fn entry(v: &Value, tables: &HashMap<String, Value>, tool: Tool, depth: u32, out
         // A tag's items are expanded on the client, which knows the tags.
         "tag" => {
             if let Some(name) = v.get("name").or_else(|| v.get("items")).and_then(Value::as_str) {
-                let mut got = Got { item: format!("#{}", qualify(name.trim_start_matches('#'))), chance: 1.0, low: 1, high: 1, flags: 0 };
+                let mut got = Got {
+                    item: format!("#{}", qualify(name.trim_start_matches('#'))),
+                    chance: 1.0,
+                    low: 1,
+                    high: 1,
+                    flags: 0,
+                };
                 count_of(v, &mut got);
                 out.push(got);
             }
@@ -363,7 +445,10 @@ fn table_items(table: &Value, tables: &HashMap<String, Value>, tool: Tool, depth
         for (weight, got) in picks {
             for g in got {
                 let p = g.chance * weight / total;
-                let e = per_roll.entry(g.item.clone()).or_insert(Got { chance: 0.0, ..g.clone() });
+                let e = per_roll.entry(g.item.clone()).or_insert(Got {
+                    chance: 0.0,
+                    ..g.clone()
+                });
                 e.chance += p;
                 e.low = e.low.min(g.low);
                 e.high = e.high.max(g.high);
@@ -376,7 +461,12 @@ fn table_items(table: &Value, tables: &HashMap<String, Value>, tool: Tool, depth
             let chance = (1.0 - (1.0 - g.chance.min(1.0)).powf(rolls)) * test.chance;
             g.flags |= test.flags & !STATE;
             count_of(pool, &mut g);
-            let m = merged.entry(id).or_insert(Got { chance: 0.0, low: 0, high: 0, ..g.clone() });
+            let m = merged.entry(id).or_insert(Got {
+                chance: 0.0,
+                low: 0,
+                high: 0,
+                ..g.clone()
+            });
             m.chance = 1.0 - (1.0 - m.chance) * (1.0 - chance);
             m.low = if m.high == 0 { g.low } else { m.low.min(g.low) };
             m.high = m.high.saturating_add(g.high);
@@ -387,7 +477,11 @@ fn table_items(table: &Value, tables: &HashMap<String, Value>, tool: Tool, depth
 }
 
 fn qualify(id: &str) -> String {
-    if id.contains(':') { id.to_owned() } else { format!("minecraft:{id}") }
+    if id.contains(':') {
+        id.to_owned()
+    } else {
+        format!("minecraft:{id}")
+    }
 }
 
 /// Indexes every loot table: what each block, mob, chest and other source drops.
@@ -407,12 +501,30 @@ fn loot(tables: &HashMap<String, Value>, index: &mut Index) {
                 let hand = table_items(table, tables, Tool::Hand, 0);
                 let block = format!("{ns}:{rest}");
                 for g in &hand {
-                    add(g.item.clone(), Drop { source: Source::Block(block.clone()), chance: g.chance, low: g.low, high: g.high, flags: g.flags });
+                    add(
+                        g.item.clone(),
+                        Drop {
+                            source: Source::Block(block.clone()),
+                            chance: g.chance,
+                            low: g.low,
+                            high: g.high,
+                            flags: g.flags,
+                        },
+                    );
                 }
                 for (tool, flag) in [(Tool::Silk, SILK), (Tool::Shears, SHEARS)] {
                     for g in table_items(table, tables, tool, 0) {
                         if !hand.iter().any(|h| h.item == g.item) {
-                            add(g.item.clone(), Drop { source: Source::Block(block.clone()), chance: g.chance, low: g.low, high: g.high, flags: g.flags | flag });
+                            add(
+                                g.item.clone(),
+                                Drop {
+                                    source: Source::Block(block.clone()),
+                                    chance: g.chance,
+                                    low: g.low,
+                                    high: g.high,
+                                    flags: g.flags | flag,
+                                },
+                            );
                         }
                     }
                 }
@@ -421,7 +533,16 @@ fn loot(tables: &HashMap<String, Value>, index: &mut Index) {
                 let mob = rest.split('/').next().unwrap_or(rest);
                 let source = Source::Mob(format!("{ns}:{mob}"));
                 for g in table_items(table, tables, Tool::Hand, 0) {
-                    add(g.item.clone(), Drop { source: source.clone(), chance: g.chance, low: g.low, high: g.high, flags: g.flags });
+                    add(
+                        g.item.clone(),
+                        Drop {
+                            source: source.clone(),
+                            chance: g.chance,
+                            low: g.low,
+                            high: g.high,
+                            flags: g.flags,
+                        },
+                    );
                 }
             }
             "equipment" | "shearing_block" => {}
@@ -435,7 +556,16 @@ fn loot(tables: &HashMap<String, Value>, index: &mut Index) {
                     _ => Group::Other,
                 };
                 for g in table_items(table, tables, Tool::Hand, 0) {
-                    add(g.item.clone(), Drop { source: Source::Table(group, id.clone()), chance: g.chance, low: g.low, high: g.high, flags: g.flags });
+                    add(
+                        g.item.clone(),
+                        Drop {
+                            source: Source::Table(group, id.clone()),
+                            chance: g.chance,
+                            low: g.low,
+                            high: g.high,
+                            flags: g.flags,
+                        },
+                    );
                 }
             }
         }
@@ -461,10 +591,29 @@ fn loot(tables: &HashMap<String, Value>, index: &mut Index) {
 // The world generator's data.
 
 /// A block id a generator's JSON names, without what only tests for blocks.
-fn walk_blocks(v: &Value, maps: &[&HashMap<String, Value>], seen: &mut HashSet<String>, out: &mut BTreeSet<String>, depth: u32) {
+fn walk_blocks(
+    v: &Value,
+    maps: &[&HashMap<String, Value>],
+    seen: &mut HashSet<String>,
+    out: &mut BTreeSet<String>,
+    depth: u32,
+) {
     const TESTS: [&str; 15] = [
-        "predicate", "target", "replaceable", "can_place_on", "can_grow_through", "can_replace", "placement", "biome", "tag",
-        "if_true", "cannot_replace", "invalid_blocks", "valid_base_block", "replaceable_blocks", "density",
+        "predicate",
+        "target",
+        "replaceable",
+        "can_place_on",
+        "can_grow_through",
+        "can_replace",
+        "placement",
+        "biome",
+        "tag",
+        "if_true",
+        "cannot_replace",
+        "invalid_blocks",
+        "valid_base_block",
+        "replaceable_blocks",
+        "density",
     ];
     if depth > 64 {
         return;
@@ -525,14 +674,20 @@ fn tag_biomes(tags: &HashMap<String, Value>, id: &str, depth: u32, out: &mut BTr
 
 /// A block state's name, as a feature's target writes it (`{"Name": ...}` or a bare id).
 fn state_name(v: &Value) -> Option<String> {
-    v.get("Name").and_then(Value::as_str).or_else(|| v.as_str()).map(qualify)
+    v.get("Name")
+        .and_then(Value::as_str)
+        .or_else(|| v.as_str())
+        .map(qualify)
 }
 
 /// Indexes world generation: where each ore and other feature is placed, what the terrain is made of, what
 /// structures hold and where mobs spawn.
 fn worldgen(data: &Data, index: &mut Index) {
     let mut dims: [BTreeSet<String>; 3] = Default::default();
-    for (d, tag) in ["minecraft:is_overworld", "minecraft:is_nether", "minecraft:is_end"].iter().enumerate() {
+    for (d, tag) in ["minecraft:is_overworld", "minecraft:is_nether", "minecraft:is_end"]
+        .iter()
+        .enumerate()
+    {
         tag_biomes(&data.biome_tags, tag, 0, &mut dims[d]);
         dims[d].retain(|b| data.biomes.contains_key(b));
     }
@@ -551,8 +706,16 @@ fn worldgen(data: &Data, index: &mut Index) {
                 .and_then(Value::as_object);
             let Some(by_category) = spawns else { continue };
             for (category, list) in by_category {
-                for mob in list.as_array().into_iter().flatten().filter_map(|s| s.get("type")?.as_str()) {
-                    let e = index.spawns.entry(qualify(mob)).or_insert_with(|| (category.clone(), Default::default()));
+                for mob in list
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|s| s.get("type")?.as_str())
+                {
+                    let e = index
+                        .spawns
+                        .entry(qualify(mob))
+                        .or_insert_with(|| (category.clone(), Default::default()));
                     e.1[d].insert(biome.clone());
                 }
             }
@@ -560,16 +723,34 @@ fn worldgen(data: &Data, index: &mut Index) {
     }
     // Structures' own spawns.
     for (id, def) in &data.structure_defs {
-        let Some(overrides) = def.get("spawn_overrides").and_then(Value::as_object) else { continue };
-        let name = super::math::title_case(id.split_once(':').map_or(id.as_str(), |p| p.1).replace('/', " ").as_str());
+        let Some(overrides) = def.get("spawn_overrides").and_then(Value::as_object) else {
+            continue;
+        };
+        let name = super::math::title_case(
+            id.split_once(':')
+                .map_or(id.as_str(), |p| p.1)
+                .replace('/', " ")
+                .as_str(),
+        );
         for o in overrides.values() {
-            for mob in o.get("spawns").and_then(Value::as_array).into_iter().flatten().filter_map(|s| s.get("type")?.as_str()) {
-                index.structure_spawns.entry(qualify(mob)).or_default().insert(name.clone());
+            for mob in o
+                .get("spawns")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|s| s.get("type")?.as_str())
+            {
+                index
+                    .structure_spawns
+                    .entry(qualify(mob))
+                    .or_default()
+                    .insert(name.clone());
             }
         }
     }
     // Ore: (block, dimension, the biomes when not all) to the blocks per chunk at each Y.
-    let mut ore_density: BTreeMap<(String, usize, Option<Vec<String>>), Vec<f64>> = BTreeMap::new();
+    type OreKey = (String, usize, Option<Vec<String>>);
+    let mut ore_density: BTreeMap<OreKey, Vec<f64>> = BTreeMap::new();
     // Each placed feature's biomes in each dimension.
     let mut feature_biomes: BTreeMap<String, [BTreeSet<String>; 3]> = BTreeMap::new();
     for (d, list) in dims.iter().enumerate() {
@@ -606,10 +787,19 @@ fn worldgen(data: &Data, index: &mut Index) {
             continue;
         }
         let settings = config.get("config").unwrap_or(config);
-        let placement = p.get("placement").and_then(Value::as_array).map_or(&[][..], |a| a.as_slice());
+        let placement = p
+            .get("placement")
+            .and_then(Value::as_array)
+            .map_or(&[][..], |a| a.as_slice());
         let size = settings.get("size").and_then(Value::as_f64).unwrap_or(1.0);
-        let targets = settings.get("targets").and_then(Value::as_array).map_or(&[][..], |a| a.as_slice());
-        let states: Vec<String> = targets.iter().filter_map(|t| t.get("state").and_then(state_name)).collect();
+        let targets = settings
+            .get("targets")
+            .and_then(Value::as_array)
+            .map_or(&[][..], |a| a.as_slice());
+        let states: Vec<String> = targets
+            .iter()
+            .filter_map(|t| t.get("state").and_then(state_name))
+            .collect();
         let layered = states.iter().any(|s| s.contains("deepslate_")) && states.len() > 1;
         for (d, list) in per_dim.iter().enumerate() {
             if list.is_empty() {
@@ -621,12 +811,20 @@ fn worldgen(data: &Data, index: &mut Index) {
             let scope = (list.len() != dims[d].len()).then(|| list.iter().cloned().collect::<Vec<_>>());
             for state in &states {
                 let deep = state.contains("deepslate_");
-                let e = ore_density.entry((state.clone(), d, scope.clone())).or_insert_with(|| vec![0.0; world.1 as usize]);
+                let e = ore_density
+                    .entry((state.clone(), d, scope.clone()))
+                    .or_insert_with(|| vec![0.0; world.1 as usize]);
                 for (i, chance) in shape.iter().enumerate().take(e.len()) {
                     let y = world.0 + i as i32;
                     // Stone gives way to deepslate from Y 8 down to Y 0.
                     let stone = (f64::from(y) / 8.0).clamp(0.0, 1.0);
-                    let share = if !layered { 1.0 } else if deep { 1.0 - stone } else { stone };
+                    let share = if !layered {
+                        1.0
+                    } else if deep {
+                        1.0 - stone
+                    } else {
+                        stone
+                    };
                     e[i] += chance * blocks_per_chunk * share * solid(d, y);
                 }
             }
@@ -639,9 +837,18 @@ fn worldgen(data: &Data, index: &mut Index) {
         }
         let world = WORLD[d];
         // The heights holding most of it.
-        let Some(peak) = density.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).map(|p| p.0) else { continue };
+        let Some(peak) = density
+            .iter()
+            .enumerate()
+            .max_by(|a, b| a.1.total_cmp(b.1))
+            .map(|p| p.0)
+        else {
+            continue;
+        };
         let most = density[peak] * 0.1;
-        let Some(first) = density.iter().position(|v| *v > most) else { continue };
+        let Some(first) = density.iter().position(|v| *v > most) else {
+            continue;
+        };
         let last = density.iter().rposition(|v| *v > most).unwrap_or(first);
         index.ores.entry(state).or_default().push(Ore {
             dimension: d,
@@ -656,7 +863,10 @@ fn worldgen(data: &Data, index: &mut Index) {
     }
     // Terrain: what each dimension's noise settings and surface rules place.
     let rule_maps: [&HashMap<String, Value>; 1] = [&data.rules];
-    for (d, name) in ["minecraft:overworld", "minecraft:nether", "minecraft:end"].into_iter().enumerate() {
+    for (d, name) in ["minecraft:overworld", "minecraft:nether", "minecraft:end"]
+        .into_iter()
+        .enumerate()
+    {
         let mut blocks = BTreeSet::new();
         if let Some(s) = data.settings.get(name) {
             for key in ["default_block", "default_fluid"] {
@@ -683,34 +893,154 @@ fn worldgen(data: &Data, index: &mut Index) {
         let folder = path.split('/').next().unwrap_or(path);
         let label = super::math::title_case(folder);
         for block in palette {
-            index.natural.entry(block.clone()).or_default().structures.insert(label.clone());
+            index
+                .natural
+                .entry(block.clone())
+                .or_default()
+                .structures
+                .insert(label.clone());
         }
     }
     // Structures the game builds in code, not from templates.
     for (name, blocks) in CODE_STRUCTURES {
         for block in *blocks {
-            index.natural.entry(format!("minecraft:{block}")).or_default().structures.insert((*name).to_owned());
+            index
+                .natural
+                .entry(format!("minecraft:{block}"))
+                .or_default()
+                .structures
+                .insert((*name).to_owned());
         }
     }
     for (block, n) in &mut index.natural {
-        if matches!(block.as_str(), "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air" | "minecraft:jigsaw" | "minecraft:structure_void" | "minecraft:structure_block") {
+        if matches!(
+            block.as_str(),
+            "minecraft:air"
+                | "minecraft:cave_air"
+                | "minecraft:void_air"
+                | "minecraft:jigsaw"
+                | "minecraft:structure_void"
+                | "minecraft:structure_block"
+        ) {
             n.structures.clear();
             n.biomes.clear();
             n.terrain.clear();
         }
     }
-    index.natural.retain(|_, n| !n.structures.is_empty() || !n.biomes.is_empty() || !n.terrain.is_empty());
+    index
+        .natural
+        .retain(|_, n| !n.structures.is_empty() || !n.biomes.is_empty() || !n.terrain.is_empty());
 }
 
 const CODE_STRUCTURES: &[(&str, &[&str])] = &[
-    ("Mineshaft", &["rail", "oak_planks", "oak_fence", "cobweb", "torch", "dark_oak_planks", "dark_oak_fence"]),
-    ("Stronghold", &["stone_bricks", "mossy_stone_bricks", "cracked_stone_bricks", "infested_stone_bricks", "iron_bars", "iron_door", "end_portal_frame", "oak_door", "smooth_stone_slab", "bookshelf", "cobweb", "torch", "ladder", "oak_fence"]),
-    ("Ocean Monument", &["prismarine", "prismarine_bricks", "dark_prismarine", "sea_lantern", "gold_block", "wet_sponge", "sponge"]),
-    ("Nether Fortress", &["nether_bricks", "nether_brick_fence", "nether_brick_stairs", "soul_sand", "nether_wart"]),
-    ("Desert Pyramid", &["sandstone", "chiseled_sandstone", "cut_sandstone", "sandstone_stairs", "sandstone_slab", "orange_terracotta", "blue_terracotta", "tnt", "stone_pressure_plate", "suspicious_sand"]),
-    ("Jungle Temple", &["cobblestone", "mossy_cobblestone", "chiseled_stone_bricks", "cobblestone_stairs", "dispenser", "tripwire_hook", "redstone_wire", "sticky_piston", "repeater", "lever", "vine"]),
-    ("Swamp Hut", &["spruce_planks", "oak_log", "spruce_stairs", "oak_fence", "crafting_table", "cauldron", "potted_red_mushroom"]),
-    ("End Ship", &["purpur_block", "purpur_stairs", "purpur_slab", "end_stone_bricks", "magenta_stained_glass", "brewing_stand", "dragon_head"]),
+    (
+        "Mineshaft",
+        &[
+            "rail",
+            "oak_planks",
+            "oak_fence",
+            "cobweb",
+            "torch",
+            "dark_oak_planks",
+            "dark_oak_fence",
+        ],
+    ),
+    (
+        "Stronghold",
+        &[
+            "stone_bricks",
+            "mossy_stone_bricks",
+            "cracked_stone_bricks",
+            "infested_stone_bricks",
+            "iron_bars",
+            "iron_door",
+            "end_portal_frame",
+            "oak_door",
+            "smooth_stone_slab",
+            "bookshelf",
+            "cobweb",
+            "torch",
+            "ladder",
+            "oak_fence",
+        ],
+    ),
+    (
+        "Ocean Monument",
+        &[
+            "prismarine",
+            "prismarine_bricks",
+            "dark_prismarine",
+            "sea_lantern",
+            "gold_block",
+            "wet_sponge",
+            "sponge",
+        ],
+    ),
+    (
+        "Nether Fortress",
+        &[
+            "nether_bricks",
+            "nether_brick_fence",
+            "nether_brick_stairs",
+            "soul_sand",
+            "nether_wart",
+        ],
+    ),
+    (
+        "Desert Pyramid",
+        &[
+            "sandstone",
+            "chiseled_sandstone",
+            "cut_sandstone",
+            "sandstone_stairs",
+            "sandstone_slab",
+            "orange_terracotta",
+            "blue_terracotta",
+            "tnt",
+            "stone_pressure_plate",
+            "suspicious_sand",
+        ],
+    ),
+    (
+        "Jungle Temple",
+        &[
+            "cobblestone",
+            "mossy_cobblestone",
+            "chiseled_stone_bricks",
+            "cobblestone_stairs",
+            "dispenser",
+            "tripwire_hook",
+            "redstone_wire",
+            "sticky_piston",
+            "repeater",
+            "lever",
+            "vine",
+        ],
+    ),
+    (
+        "Swamp Hut",
+        &[
+            "spruce_planks",
+            "oak_log",
+            "spruce_stairs",
+            "oak_fence",
+            "crafting_table",
+            "cauldron",
+            "potted_red_mushroom",
+        ],
+    ),
+    (
+        "End Ship",
+        &[
+            "purpur_block",
+            "purpur_stairs",
+            "purpur_slab",
+            "end_stone_bricks",
+            "magenta_stained_glass",
+            "brewing_stand",
+            "dragon_head",
+        ],
+    ),
 ];
 
 /// The villager trades, from `villager_trade/<folder>/<level>/<name>`, each under the professions that offer it.
@@ -720,7 +1050,12 @@ const CODE_STRUCTURES: &[(&str, &[&str])] = &[
 /// `buying`/`common`/`uncommon`), whose nested tags (`#common_smith/level_2`) are groups, not professions. A trade
 /// no tag lists keeps its folder's name.
 fn trades(data: &Data, index: &mut Index) {
-    let stack = |v: &Value| Some((qualify(v.get("id")?.as_str()?), v.get("count").and_then(Value::as_u64).unwrap_or(1).clamp(1, 64) as u32));
+    let stack = |v: &Value| {
+        Some((
+            qualify(v.get("id")?.as_str()?),
+            v.get("count").and_then(Value::as_u64).unwrap_or(1).clamp(1, 64) as u32,
+        ))
+    };
     let mut groups = HashSet::new();
     for tag in data.trade_tags.values() {
         for v in tag.get("values").and_then(Value::as_array).into_iter().flatten() {
@@ -747,7 +1082,9 @@ fn trades(data: &Data, index: &mut Index) {
         }
     }
     for (id, trade) in &data.trades {
-        let Some(gives) = trade.get("gives").and_then(stack) else { continue };
+        let Some(gives) = trade.get("gives").and_then(stack) else {
+            continue;
+        };
         let mut wants: Vec<(String, u32)> = trade.get("wants").and_then(stack).into_iter().collect();
         wants.extend(trade.get("additional_wants").and_then(stack));
         let who = match owners.get(id) {
@@ -756,14 +1093,27 @@ fn trades(data: &Data, index: &mut Index) {
                 let path = id.split_once(':').map_or(id.as_str(), |p| p.1);
                 let mut parts = path.split('/');
                 let folder = parts.next().unwrap_or(path).to_owned();
-                vec![(folder, parts.next().and_then(|l| l.trim_start_matches("level_").parse().ok()))]
+                vec![(
+                    folder,
+                    parts.next().and_then(|l| l.trim_start_matches("level_").parse().ok()),
+                )]
             }
         };
         for (who, level) in who {
-            index.trades.push(Trade { who, level, wants: wants.clone(), gives: gives.clone() });
+            index.trades.push(Trade {
+                who,
+                level,
+                wants: wants.clone(),
+                gives: gives.clone(),
+            });
         }
     }
-    index.trades.sort_by(|a, b| a.who.cmp(&b.who).then_with(|| a.level.cmp(&b.level)).then_with(|| a.gives.0.cmp(&b.gives.0)));
+    index.trades.sort_by(|a, b| {
+        a.who
+            .cmp(&b.who)
+            .then_with(|| a.level.cmp(&b.level))
+            .then_with(|| a.gives.0.cmp(&b.gives.0))
+    });
 }
 
 /// The whole index.
@@ -790,7 +1140,10 @@ impl Index {
             .drops
             .iter()
             .map(|(item, list)| {
-                let list: Vec<Value> = list.iter().map(|d| json!([source(&d.source), round(d.chance), d.low, d.high, d.flags])).collect();
+                let list: Vec<Value> = list
+                    .iter()
+                    .map(|d| json!([source(&d.source), round(d.chance), d.low, d.high, d.flags]))
+                    .collect();
                 (item.clone(), Value::Array(list))
             })
             .collect();
@@ -798,7 +1151,8 @@ impl Index {
             .natural
             .iter()
             .map(|(block, n)| {
-                let biomes: serde_json::Map<String, Value> = n.biomes.iter().map(|(d, b)| (d.to_string(), json!(b))).collect();
+                let biomes: serde_json::Map<String, Value> =
+                    n.biomes.iter().map(|(d, b)| (d.to_string(), json!(b))).collect();
                 (block.clone(), json!([n.terrain, biomes, n.structures]))
             })
             .collect();
@@ -810,16 +1164,36 @@ impl Index {
                     .iter()
                     .map(|o| {
                         let layers: Vec<f32> = o.layers.iter().map(|l| (l * 1000.0).round() / 1000.0).collect();
-                        json!([o.dimension, o.biomes, round(o.per_chunk), round(o.share), layers, o.low, o.high, o.peak])
+                        json!([
+                            o.dimension,
+                            o.biomes,
+                            round(o.per_chunk),
+                            round(o.share),
+                            layers,
+                            o.low,
+                            o.high,
+                            o.peak
+                        ])
                     })
                     .collect();
                 (block.clone(), Value::Array(list))
             })
             .collect();
-        let spawns: serde_json::Map<String, Value> =
-            self.spawns.iter().map(|(mob, (category, by_dim))| (mob.clone(), json!([category, by_dim]))).collect();
-        let trades: Vec<Value> = self.trades.iter().map(|t| json!([t.who, t.level, t.wants, t.gives])).collect();
-        let structure_spawns: serde_json::Map<String, Value> = self.structure_spawns.iter().map(|(m, s)| (m.clone(), json!(s))).collect();
+        let spawns: serde_json::Map<String, Value> = self
+            .spawns
+            .iter()
+            .map(|(mob, (category, by_dim))| (mob.clone(), json!([category, by_dim])))
+            .collect();
+        let trades: Vec<Value> = self
+            .trades
+            .iter()
+            .map(|t| json!([t.who, t.level, t.wants, t.gives]))
+            .collect();
+        let structure_spawns: serde_json::Map<String, Value> = self
+            .structure_spawns
+            .iter()
+            .map(|(m, s)| (m.clone(), json!(s)))
+            .collect();
         json!({ "drops": drops, "natural": natural, "ores": ores, "biomes": self.biome_counts, "spawns": spawns, "trades": trades, "structure_spawns": structure_spawns }).to_string()
     }
 
@@ -839,14 +1213,37 @@ impl Index {
                     Some("t") => Source::Table(Group::of(src[1].as_u64()?)?, s(&src[2])?),
                     _ => continue,
                 };
-                out.push(Drop { source, chance: d[1].as_f64().unwrap_or(0.0), low: n(&d[2]), high: n(&d[3]), flags: n(&d[4]) as u8 });
+                out.push(Drop {
+                    source,
+                    chance: d[1].as_f64().unwrap_or(0.0),
+                    low: n(&d[2]),
+                    high: n(&d[3]),
+                    flags: n(&d[4]) as u8,
+                });
             }
             index.drops.insert(item.clone(), out);
         }
         for (block, x) in v["natural"].as_object()? {
-            let terrain = x[0].as_array().into_iter().flatten().filter_map(|d| d.as_u64().map(|d| d as usize)).collect();
-            let biomes = x[1].as_object().into_iter().flatten().filter_map(|(d, b)| Some((d.parse().ok()?, set(b)))).collect();
-            index.natural.insert(block.clone(), Natural { terrain, biomes, structures: set(&x[2]) });
+            let terrain = x[0]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|d| d.as_u64().map(|d| d as usize))
+                .collect();
+            let biomes = x[1]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter_map(|(d, b)| Some((d.parse().ok()?, set(b))))
+                .collect();
+            index.natural.insert(
+                block.clone(),
+                Natural {
+                    terrain,
+                    biomes,
+                    structures: set(&x[2]),
+                },
+            );
         }
         for (block, list) in v["ores"].as_object()? {
             let mut out = Vec::new();
@@ -856,7 +1253,12 @@ impl Index {
                     biomes: o[1].as_array().map(|a| a.iter().filter_map(s).collect()),
                     per_chunk: o[2].as_f64().unwrap_or(0.0),
                     share: o[3].as_f64().unwrap_or(0.0),
-                    layers: o[4].as_array().into_iter().flatten().map(|l| l.as_f64().unwrap_or(0.0) as f32).collect(),
+                    layers: o[4]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|l| l.as_f64().unwrap_or(0.0) as f32)
+                        .collect(),
                     low: o[5].as_i64().unwrap_or(0) as i32,
                     high: o[6].as_i64().unwrap_or(0) as i32,
                     peak: o[7].as_i64().unwrap_or(0) as i32,
@@ -900,18 +1302,31 @@ mod trade_tests {
     #[test]
     fn shared_trades_go_to_the_professions_their_tags_name() {
         let mut data = Data::default();
-        let trade = |gives: &str| json!({ "gives": { "id": gives }, "wants": { "id": "minecraft:emerald", "count": 36 } });
-        data.trades.insert("minecraft:smith/2/emerald_bell".into(), trade("minecraft:bell"));
-        data.trades.insert("minecraft:armorer/2/emerald_chainmail_boots".into(), trade("minecraft:chainmail_boots"));
-        data.trades.insert("minecraft:wandering_trader/emerald_acacia_log".into(), trade("minecraft:acacia_log"));
-        data.trades.insert("minecraft:unlisted/1/emerald_stick".into(), trade("minecraft:stick"));
-        data.trade_tags.insert("minecraft:common_smith/level_2".into(), json!({ "values": ["minecraft:smith/2/emerald_bell"] }));
+        let trade =
+            |gives: &str| json!({ "gives": { "id": gives }, "wants": { "id": "minecraft:emerald", "count": 36 } });
+        data.trades
+            .insert("minecraft:smith/2/emerald_bell".into(), trade("minecraft:bell"));
+        data.trades.insert(
+            "minecraft:armorer/2/emerald_chainmail_boots".into(),
+            trade("minecraft:chainmail_boots"),
+        );
+        data.trades.insert(
+            "minecraft:wandering_trader/emerald_acacia_log".into(),
+            trade("minecraft:acacia_log"),
+        );
+        data.trades
+            .insert("minecraft:unlisted/1/emerald_stick".into(), trade("minecraft:stick"));
+        data.trade_tags.insert(
+            "minecraft:common_smith/level_2".into(),
+            json!({ "values": ["minecraft:smith/2/emerald_bell"] }),
+        );
         for who in ["armorer", "toolsmith", "weaponsmith"] {
             let mut values = vec![json!("#minecraft:common_smith/level_2")];
             if who == "armorer" {
                 values.push(json!("minecraft:armorer/2/emerald_chainmail_boots"));
             }
-            data.trade_tags.insert(format!("minecraft:{who}/level_2"), json!({ "values": values }));
+            data.trade_tags
+                .insert(format!("minecraft:{who}/level_2"), json!({ "values": values }));
         }
         data.trade_tags.insert(
             "minecraft:wandering_trader/common".into(),
@@ -920,9 +1335,17 @@ mod trade_tests {
         let mut index = Index::default();
         trades(&data, &mut index);
         let who = |item: &str| {
-            index.trades.iter().filter(|t| t.gives.0 == item).map(|t| (t.who.as_str(), t.level)).collect::<Vec<_>>()
+            index
+                .trades
+                .iter()
+                .filter(|t| t.gives.0 == item)
+                .map(|t| (t.who.as_str(), t.level))
+                .collect::<Vec<_>>()
         };
-        assert_eq!(who("minecraft:bell"), [("armorer", Some(2)), ("toolsmith", Some(2)), ("weaponsmith", Some(2))]);
+        assert_eq!(
+            who("minecraft:bell"),
+            [("armorer", Some(2)), ("toolsmith", Some(2)), ("weaponsmith", Some(2))]
+        );
         assert_eq!(who("minecraft:chainmail_boots"), [("armorer", Some(2))]);
         assert_eq!(who("minecraft:acacia_log"), [("wandering_trader", None)]);
         assert_eq!(who("minecraft:stick"), [("unlisted", Some(1))]);

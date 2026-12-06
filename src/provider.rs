@@ -22,7 +22,7 @@ pub(crate) static VERSION: std::sync::atomic::AtomicU64 = std::sync::atomic::Ato
 pub(crate) struct Listener;
 
 impl ClientReloadListener for Listener {
-    fn prepare(&self, context: &ClientReloadContext) -> Result<Box<dyn FnOnce() + Send + 'static>, ReloadResourceError> {
+    fn prepare(&self, context: &ClientReloadContext) -> Result<Box<dyn ReloadApply>, ReloadResourceError> {
         let mut files = Vec::new();
         for id in context.list() {
             let Some(bytes) = context.read(id) else { continue };
@@ -32,7 +32,7 @@ impl ClientReloadListener for Listener {
             }
         }
         files.sort_by(|a, b| a.0.cmp(&b.0));
-        Ok(Box::new(move || {
+        Ok(<dyn ReloadApply>::new(move || {
             *FILES.lock().unwrap_or_else(|e| e.into_inner()) = files;
             VERSION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         }))
@@ -67,9 +67,17 @@ pub(crate) fn add(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<
                 i
             }
             None => {
-                let icon = v["icon"].as_str().and_then(|i| cx.key(i)).or_else(|| catalysts.first().copied());
+                let icon = v["icon"]
+                    .as_str()
+                    .and_then(|i| cx.key(i))
+                    .or_else(|| catalysts.first().copied());
                 let title = v["title"].as_str().unwrap_or(&cat_id).to_owned();
-                categories.push(Category { id: cat_id.clone(), title, icon, catalysts });
+                categories.push(Category {
+                    id: cat_id.clone(),
+                    title,
+                    icon,
+                    catalysts,
+                });
                 categories.len() - 1
             }
         };
@@ -111,26 +119,12 @@ pub(crate) fn add(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<
             c.slot([72.0, 1.0], Role::Output, vec![(item, 1)]);
             for (i, line) in text.iter().enumerate() {
                 // Wrapped and translated when drawn: a "§i" marker keeps the paragraph order.
-                c.texts.push(([0.0, 24.0 + i as f32], format!("\u{1}{line}"), 0xFF40_4040));
+                c.texts
+                    .push(([0.0, 24.0 + i as f32], format!("\u{1}{line}"), 0xFF40_4040));
             }
             cards.push(c);
         }
     }
-}
-
-/// The recipe types the providers' categories read (`recipe_type`), for the index to notice when their recipes
-/// arrive. // jeiA
-pub(crate) fn recipe_types() -> Vec<String> {
-    let files = FILES.lock().unwrap_or_else(|e| e.into_inner());
-    let mut out: Vec<String> = Vec::new();
-    for (_, v) in files.iter().filter(|(id, _)| id.contains(":categories/")) {
-        for k in strings(&v["recipe_type"]) {
-            if !out.contains(&k) {
-                out.push(k);
-            }
-        }
-    }
-    out
 }
 
 fn strings(v: &Value) -> Vec<String> {
@@ -185,9 +179,17 @@ pub(crate) fn fluid(v: &Value) -> Option<(String, u32)> {
     if let Some(id) = v.as_str() {
         return Some((id.to_owned(), 1000));
     }
-    let id = v.get("fluid").or_else(|| v.get("id")).or_else(|| v.get("name")).and_then(Value::as_str)?;
+    let id = v
+        .get("fluid")
+        .or_else(|| v.get("id"))
+        .or_else(|| v.get("name"))
+        .and_then(Value::as_str)?;
     let amount = v.get("amount").and_then(Value::as_u64).unwrap_or(1000) as u32;
-    let id = if id.contains(':') { id.to_owned() } else { format!("minecraft:{id}") };
+    let id = if id.contains(':') {
+        id.to_owned()
+    } else {
+        format!("minecraft:{id}")
+    };
     Some((id, amount))
 }
 
@@ -203,21 +205,49 @@ fn card(cx: &Ctx<'_>, index: usize, cat: &Value, id: &str, r: &Value) -> Option<
     }
     c.shapeless = cat["shapeless"].as_bool().unwrap_or(false);
     if let Some(bg) = cat["background"].as_object() {
-        let uv: Vec<f32> = bg.get("uv").and_then(Value::as_array).into_iter().flatten()
-            .filter_map(Value::as_f64).map(|n| n as f32).collect();
-        let tex: Vec<f32> = bg.get("texture_size").and_then(Value::as_array).into_iter().flatten()
-            .filter_map(Value::as_f64).map(|n| n as f32).collect();
+        let uv: Vec<f32> = bg
+            .get("uv")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_f64)
+            .map(|n| n as f32)
+            .collect();
+        let tex: Vec<f32> = bg
+            .get("texture_size")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_f64)
+            .map(|n| n as f32)
+            .collect();
         if let Some(sprite) = bg.get("sprite").and_then(Value::as_str) {
-            let uv = if uv.len() == 4 { [uv[0], uv[1], uv[2], uv[3]] } else { [0.0, 0.0, size[0], size[1]] };
-            let tex = if tex.len() == 2 { [tex[0], tex[1]] } else { [256.0, 256.0] };
+            let uv = if uv.len() == 4 {
+                [uv[0], uv[1], uv[2], uv[3]]
+            } else {
+                [0.0, 0.0, size[0], size[1]]
+            };
+            let tex = if tex.len() == 2 {
+                [tex[0], tex[1]]
+            } else {
+                [256.0, 256.0]
+            };
             c.background = Some((sprite.to_owned(), uv, tex));
         }
     }
     // `animations`: sprite parts animated as JEI's IDrawableAnimated (`RecipeDef::animated_dir`):
     // {"sprite", "uv": [u, v, w, h], "x", "y", "ticks", "start": "top|bottom|left|right", "inverted"}.
     for a in cat["animations"].as_array().into_iter().flatten() {
-        let uv: Vec<f32> = a["uv"].as_array().into_iter().flatten().filter_map(Value::as_f64).map(|n| n as f32).collect();
-        let (Some(sprite), true) = (a["sprite"].as_str(), uv.len() == 4) else { continue };
+        let uv: Vec<f32> = a["uv"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_f64)
+            .map(|n| n as f32)
+            .collect();
+        let (Some(sprite), true) = (a["sprite"].as_str(), uv.len() == 4) else {
+            continue;
+        };
         let start = match a["start"].as_str().unwrap_or("left") {
             "top" => crate::api::AnimStart::Top,
             "bottom" => crate::api::AnimStart::Bottom,
@@ -248,15 +278,25 @@ fn card(cx: &Ctx<'_>, index: usize, cat: &Value, id: &str, r: &Value) -> Option<
         };
         let max = s["max"].as_u64().map(|m| m as usize).unwrap_or(usize::MAX);
         for (i, v) in values.into_iter().take(max).enumerate() {
-            let stacks = if output { cx.result_json(v) } else { cx.ingredient_json(v) };
-            let stacks = if stacks.is_empty() && output { cx.ingredient_json(v) } else { stacks };
+            let stacks = if output {
+                cx.result_json(v)
+            } else {
+                cx.ingredient_json(v)
+            };
+            let stacks = if stacks.is_empty() && output {
+                cx.ingredient_json(v)
+            } else {
+                stacks
+            };
             if stacks.is_empty() && s["keep_empty"].as_bool() != Some(true) {
                 continue;
             }
             any |= !stacks.is_empty();
             let at = [x + (i % columns) as f32 * step, y + (i / columns) as f32 * step];
             let slot = c.slot(at, role(s), stacks);
-            if let Some(chance) = s["chance"].as_str().and_then(|p| pick(v, p).first().and_then(|n| n.as_f64()))
+            if let Some(chance) = s["chance"]
+                .as_str()
+                .and_then(|p| pick(v, p).first().and_then(|n| n.as_f64()))
                 .or_else(|| v.get("chance").and_then(Value::as_f64))
             {
                 slot.chance = Some(chance as f32);
@@ -282,24 +322,58 @@ fn card(cx: &Ctx<'_>, index: usize, cat: &Value, id: &str, r: &Value) -> Option<
     }
     for t in cat["texts"].as_array().into_iter().flatten() {
         // `text` is a translation key with %s for each of `args` (paths into the recipe), or a literal.
-        let args: Vec<String> = t["args"].as_array().into_iter().flatten().filter_map(Value::as_str)
-            .map(|p| pick(r, p).first().map(|v| match v { Value::String(s) => s.clone(), other => other.to_string() }).unwrap_or_default())
+        let args: Vec<String> = t["args"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(|p| {
+                pick(r, p)
+                    .first()
+                    .map(|v| match v {
+                        Value::String(s) => s.clone(),
+                        other => other.to_string(),
+                    })
+                    .unwrap_or_default()
+            })
             .collect();
         // `tr_args`: the args whose values are translation keys themselves (by index), translated on the client.
-        let tr: Vec<u64> = t["tr_args"].as_array().into_iter().flatten().filter_map(Value::as_u64).collect();
-        let args: Vec<String> = args.into_iter().enumerate().map(|(i, a)| if tr.contains(&(i as u64)) { format!("\u{1}{a}") } else { a }).collect();
+        let tr: Vec<u64> = t["tr_args"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_u64)
+            .collect();
+        let args: Vec<String> = args
+            .into_iter()
+            .enumerate()
+            .map(|(i, a)| {
+                if tr.contains(&(i as u64)) {
+                    format!("\u{1}{a}")
+                } else {
+                    a
+                }
+            })
+            .collect();
         if t["needs"].as_str().is_some_and(|p| pick(r, p).is_empty()) {
             continue;
         }
         let colour = t["color"].as_u64().map(|c| c as u32).unwrap_or(0xFF40_4040);
         // `"wrap": true` wraps the line at the card's width (from its x), lines 10 px apart; `"center": true` with it
         // centres each line on the card (Java's Label.maxWidth). A wrapped line is never cut with "…".
-        let mark = match (t["wrap"].as_bool().unwrap_or(false), t["center"].as_bool().unwrap_or(false)) {
+        let mark = match (
+            t["wrap"].as_bool().unwrap_or(false),
+            t["center"].as_bool().unwrap_or(false),
+        ) {
             (true, true) => "\u{5}",
             (true, false) => "\u{4}",
             _ => "",
         };
-        let text = format!("{mark}\u{2}{}\u{3}{}", t["text"].as_str().unwrap_or(""), args.join("\u{3}"));
+        let text = format!(
+            "{mark}\u{2}{}\u{3}{}",
+            t["text"].as_str().unwrap_or(""),
+            args.join("\u{3}")
+        );
         c.texts.push(([f(t, "x", 0.0), f(t, "y", 0.0)], text, colour));
     }
     any.then_some(c)
@@ -308,8 +382,14 @@ fn card(cx: &Ctx<'_>, index: usize, cat: &Value, id: &str, r: &Value) -> Option<
 /// Adds what mods registered in code (`api.rs`): categories, catalysts, recipes and information.
 pub(crate) fn add_api(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<Card>) {
     use crate::api::{self, SlotRole};
-    let (defs, catalysts, fns, info) =
-        api::with(|r| (r.categories.clone(), r.catalysts.clone(), r.recipes.clone(), r.info.clone()));
+    let (defs, catalysts, fns, info) = api::with(|r| {
+        (
+            r.categories.clone(),
+            r.catalysts.clone(),
+            r.recipes.clone(),
+            r.info.clone(),
+        )
+    });
     let role = |r: SlotRole| match r {
         SlotRole::Input => Role::Input,
         SlotRole::Output => Role::Output,
@@ -318,8 +398,17 @@ pub(crate) fn add_api(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut 
     for d in defs {
         let keys: Vec<ItemKey> = d.catalysts.iter().filter_map(|c| cx.key(c)).collect();
         match categories.iter_mut().find(|c| c.id == d.id) {
-            Some(c) => c.catalysts.extend(keys.into_iter().filter(|k| !c.catalysts.contains(k)).collect::<Vec<_>>()),
-            None => categories.push(Category { id: d.id.clone(), title: d.title.clone(), icon: cx.key(&d.icon), catalysts: keys }),
+            Some(c) => c.catalysts.extend(
+                keys.into_iter()
+                    .filter(|k| !c.catalysts.contains(k))
+                    .collect::<Vec<_>>(),
+            ),
+            None => categories.push(Category {
+                id: d.id.clone(),
+                title: d.title.clone(),
+                icon: cx.key(&d.icon),
+                catalysts: keys,
+            }),
         }
     }
     for (cat, item) in catalysts {
@@ -365,13 +454,21 @@ pub(crate) fn add_api(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut 
                     overlay: look.and_then(|(_, o)| o.clone()),
                 });
             }
-            c.icons = def.icons.iter().filter_map(|(id, at)| cx.key(id).map(|k| (k, *at))).collect();
+            c.icons = def
+                .icons
+                .iter()
+                .filter_map(|(id, at)| cx.key(id).map(|k| (k, *at)))
+                .collect();
             c.animated = def.animated;
             c.animations = def.animations;
             c.cycle_texts = def.cycle_texts;
             c.frameless = def.frameless;
             c.sprites_under = def.sprites_under;
-            c.centered = def.centered.into_iter().map(|(at, t, colour)| (at, format!("\u{2}{t}\u{3}"), colour)).collect();
+            c.centered = def
+                .centered
+                .into_iter()
+                .map(|(at, t, colour)| (at, format!("\u{2}{t}\u{3}"), colour))
+                .collect();
             for (at, text, colour) in def.texts {
                 // A wrap mark (`RecipeDef::text_wrapped`) stays in front of the translation's.
                 let (mark, rest) = match text.strip_prefix(['\u{4}', '\u{5}']) {
@@ -403,7 +500,8 @@ pub(crate) fn add_api(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut 
                 let mut c = Card::new(index, [160.0, 120.0], "");
                 c.slot([72.0, 1.0], Role::Output, vec![(item, 1)]);
                 for (i, line) in lines.iter().enumerate() {
-                    c.texts.push(([0.0, 24.0 + i as f32], format!("\u{1}{line}"), 0xFF40_4040));
+                    c.texts
+                        .push(([0.0, 24.0 + i as f32], format!("\u{1}{line}"), 0xFF40_4040));
                 }
                 cards.push(c);
             }

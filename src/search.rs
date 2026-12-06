@@ -16,7 +16,13 @@ pub(crate) fn ensure_names(jei: &mut Jei, host: &dyn ClientHost) {
         .map(|(k, components)| {
             // A fluid is named by its own name (`extra_names`), not its bucket's tooltip.
             if crate::state::entry_fluid(components).is_some() {
-                return (jei.extra_names.get(&(*k, components.clone())).cloned().unwrap_or_default(), String::new());
+                return (
+                    jei.extra_names
+                        .get(&(*k, components.clone()))
+                        .cloned()
+                        .unwrap_or_default(),
+                    String::new(),
+                );
             }
             // A subtype's own tooltip (Potion of Swiftness, Sharpness V), so its name and effects are searchable.
             let stack = crate::api::stack_with(*k, 1, components).unwrap_or_else(|| ItemStack::of(*k));
@@ -26,13 +32,13 @@ pub(crate) fn ensure_names(jei: &mut Jei, host: &dyn ClientHost) {
             let mut mod_line = String::new();
             let mut text = lines.into_iter().filter_map(|e| match e {
                 TooltipElement::Text(t, _) if is_mod_line(&t) => {
-                    mod_line = host.text_string(&t);
+                    mod_line = host.text_string(&t).unwrap_or_default();
                     None
                 }
-                TooltipElement::Text(t, _) => Some(host.text_string(&t)),
+                TooltipElement::Text(t, _) => host.text_string(&t).ok(),
                 _ => None,
             });
-            let mut name = text.next().unwrap_or_else(|| k.id(host).unwrap_or_default().to_owned()).to_lowercase();
+            let mut name = text.next().unwrap_or_else(|| k.id(host)).to_lowercase();
             // A mod's name for its extra stack (`api::ExtraStack::name`): "cable facade - stone".
             if let Some(extra) = jei.extra_names.get(&(*k, components.clone())) {
                 name = joined_name(&name, extra);
@@ -48,12 +54,18 @@ pub(crate) fn ensure_names(jei: &mut Jei, host: &dyn ClientHost) {
 fn is_mod_line(t: &Text) -> bool {
     let styled = |color: Option<&str>, italic: Option<bool>| color == Some("blue") && italic == Some(true);
     styled(t.style.color.as_deref(), t.style.italic)
-        || t.children.first().is_some_and(|c| styled(c.style.color.as_deref(), c.style.italic))
+        || t.children
+            .first()
+            .is_some_and(|c| styled(c.style.color.as_deref(), c.style.italic))
 }
 
 /// The name the search matches: the tooltip's and a mod's own, apart (no word runs across the two).
 pub(crate) fn joined_name(tooltip: &str, extra: &str) -> String {
-    if extra.is_empty() || tooltip == extra { tooltip.to_owned() } else { format!("{extra}\n{tooltip}") }
+    if extra.is_empty() || tooltip == extra {
+        tooltip.to_owned()
+    } else {
+        format!("{extra}\n{tooltip}")
+    }
 }
 
 /// Whether one search term (no `-`) hits an entry: `@` its mod, `$` its tooltip, `&` its id, else its name. A `#`
@@ -64,7 +76,8 @@ pub(crate) fn term_hits(term: &str, id: &str, name: &str, tip: &str, tagged: boo
         // initials ("hnn").
         let full = tip.lines().last().unwrap_or("").to_lowercase();
         let initials: String = full.split_whitespace().filter_map(|w| w.chars().next()).collect();
-        id.split(':').next().unwrap_or("").contains(m) || (!full.is_empty() && (full.contains(m) || initials.starts_with(m)))
+        id.split(':').next().unwrap_or("").contains(m)
+            || (!full.is_empty() && (full.contains(m) || initials.starts_with(m)))
     } else if term.starts_with('#') {
         tagged
     } else if let Some(s) = term.strip_prefix('$') {
@@ -100,21 +113,7 @@ fn terms(query: &str) -> Vec<String> {
 /// The items of every tag whose name contains `name`, as Java JEI matches `#` terms: `#ingot` finds `c:ingots` and
 /// `c:ingots/iron`, `#ore` the ore tags.
 pub(crate) fn tag_items(host: &dyn Host, name: &str) -> Vec<ItemKey> {
-    let tags = host.tags();
-    let candidates: Vec<String> = match tags.item_tag_names() {
-        Some(names) => names.iter().map(|n| n.to_string()).filter(|n| n.contains(name)).collect(),
-        None if name.contains(':') => vec![name.to_owned()],
-        None => vec![format!("minecraft:{name}"), format!("c:{name}")],
-    };
-    let mut out = Vec::new();
-    for c in candidates {
-        if let Some(key) = Identifier::parse(&c).ok().and_then(|id| tags.key(&id)).map(|k| k.typed::<ItemKey>())
-            && let TagMembers::Members(items) = tags.items(key)
-        {
-            out.extend(items);
-        }
-    }
-    out
+    crate::item_tags::matching(host, name)
 }
 
 /// The entries the query matches, in list order.
@@ -131,7 +130,10 @@ pub(crate) fn filter(jei: &Jei, host: &dyn Host, query: &str) -> Vec<(ItemKey, S
             g.iter()
                 .map(|t| {
                     let t = t.trim_start_matches('-');
-                    t.strip_prefix('#').filter(|n| !n.is_empty()).map(|n| tag_items(host, n)).unwrap_or_default()
+                    t.strip_prefix('#')
+                        .filter(|n| !n.is_empty())
+                        .map(|n| tag_items(host, n))
+                        .unwrap_or_default()
                 })
                 .collect(),
         );
@@ -140,8 +142,12 @@ pub(crate) fn filter(jei: &Jei, host: &dyn Host, query: &str) -> Vec<(ItemKey, S
         .iter()
         .enumerate()
         .filter(|(i, (k, _))| {
-            let id = k.id(host).unwrap_or_default();
-            let (name, tip) = jei.names.get(*i).map(|(n, t)| (n.as_str(), t.as_str())).unwrap_or(("", ""));
+            let id = k.id(host);
+            let (name, tip) = jei
+                .names
+                .get(*i)
+                .map(|(n, t)| (n.as_str(), t.as_str()))
+                .unwrap_or(("", ""));
             groups.iter().zip(&tag_sets).any(|(g, tags)| {
                 g.iter().zip(tags).all(|(term, tag)| {
                     let (neg, t) = match term.strip_prefix('-') {
@@ -152,11 +158,9 @@ pub(crate) fn filter(jei: &Jei, host: &dyn Host, query: &str) -> Vec<(ItemKey, S
                     if matches!(t, "" | "@" | "#" | "$" | "&" | "%") {
                         return true;
                     }
-                    // `%` the creative tabs the item is in, by their names (Java JEI's `%`).
-                    let hit = match t.strip_prefix('%') {
-                        Some(tab) => jei.item_tabs.get(k).is_some_and(|ts| ts.iter().any(|n| n.contains(tab))),
-                        None => term_hits(t, id, name, tip, t.starts_with('#') && tag.contains(k)),
-                    };
+                    // Java JEI's `%` (creative tabs) finds nothing: Horizon has no creative tabs.
+                    let hit =
+                        !t.starts_with('%') && term_hits(t, &id, name, tip, t.starts_with('#') && tag.contains(k));
                     hit != neg
                 })
             })

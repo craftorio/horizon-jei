@@ -68,7 +68,11 @@ const MIXES: &[(&str, &str, &str)] = &[
     ("slow_falling", "redstone", "long_slow_falling"),
 ];
 
-const CONTAINERS: [&str; 3] = ["minecraft:potion", "minecraft:splash_potion", "minecraft:lingering_potion"];
+const CONTAINERS: [&str; 3] = [
+    "minecraft:potion",
+    "minecraft:splash_potion",
+    "minecraft:lingering_potion",
+];
 
 /// Every mix as (from potion, ingredient item, to potion), all ids with their namespace, in vanilla's order.
 fn mixes() -> Vec<(String, String, String)> {
@@ -110,7 +114,10 @@ fn ids(v: &mod_api::serde_json::Value) -> Vec<String> {
 /// {id, components, count}. The input slot steps through every item and potion it takes.
 fn recipe_card(cx: &Ctx<'_>, index: usize, json: &mod_api::serde_json::Value) -> Option<Card> {
     let input = &json["input"];
-    let potions = input.get("potion_contents").map(|c| ids(&c["potions"])).unwrap_or_default();
+    let potions = input
+        .get("potion_contents")
+        .map(|c| ids(&c["potions"]))
+        .unwrap_or_default();
     let mut inputs: Vec<(ItemKey, String)> = Vec::new();
     for item in ids(&input["item"]) {
         let Some(k) = cx.key(&item) else { continue };
@@ -123,7 +130,11 @@ fn recipe_card(cx: &Ctx<'_>, index: usize, json: &mod_api::serde_json::Value) ->
     let reagents: Vec<ItemKey> = ids(&json["reagent"]["item"]).iter().filter_map(|i| cx.key(i)).collect();
     let output = &json["output"];
     let out = cx.key(output["id"].as_str()?)?;
-    let out_components = output.get("components").filter(|c| c.as_object().is_some_and(|o| !o.is_empty())).map(|c| c.to_string()).unwrap_or_default();
+    let out_components = output
+        .get("components")
+        .filter(|c| c.as_object().is_some_and(|o| !o.is_empty()))
+        .map(|c| c.to_string())
+        .unwrap_or_default();
     let count = output["count"].as_u64().unwrap_or(1).max(1) as u32;
     if inputs.is_empty() || reagents.is_empty() {
         return None;
@@ -169,16 +180,27 @@ fn table_cards(cx: &Ctx<'_>, index: usize) -> Vec<Card> {
         c
     };
     for (from, ing, to) in mixes() {
-        let (Some(ingredient), true, true) = (cx.key(&ing), known(&from), known(&to)) else { continue };
+        let (Some(ingredient), true, true) = (cx.key(&ing), known(&from), known(&to)) else {
+            continue;
+        };
         for container in CONTAINERS {
             let Some(item) = cx.key(container) else { continue };
             out.push(card((item, potion_json(&from)), ingredient, (item, potion_json(&to))));
         }
     }
     // The container mixes, for every potion: gunpowder makes it a splash potion, dragon's breath a lingering one.
-    let pairs = [("minecraft:potion", "minecraft:gunpowder", "minecraft:splash_potion"), ("minecraft:splash_potion", "minecraft:dragon_breath", "minecraft:lingering_potion")];
+    let pairs = [
+        ("minecraft:potion", "minecraft:gunpowder", "minecraft:splash_potion"),
+        (
+            "minecraft:splash_potion",
+            "minecraft:dragon_breath",
+            "minecraft:lingering_potion",
+        ),
+    ];
     for (from, ing, to) in pairs {
-        let (Some(from), Some(ing), Some(to)) = (cx.key(from), cx.key(ing), cx.key(to)) else { continue };
+        let (Some(from), Some(ing), Some(to)) = (cx.key(from), cx.key(ing), cx.key(to)) else {
+            continue;
+        };
         for p in potions {
             out.push(card((from, potion_json(p)), ing, (to, potion_json(p))));
         }
@@ -197,7 +219,11 @@ mod tests {
         assert!(has("minecraft:water", "minecraft:sugar", "minecraft:mundane"));
         assert!(has("minecraft:awkward", "minecraft:sugar", "minecraft:swiftness"));
         assert!(has("minecraft:water", "minecraft:nether_wart", "minecraft:awkward"));
-        assert!(has("minecraft:strong_poison", "minecraft:fermented_spider_eye", "minecraft:strong_harming"));
+        assert!(has(
+            "minecraft:strong_poison",
+            "minecraft:fermented_spider_eye",
+            "minecraft:strong_harming"
+        ));
         assert_eq!(m.len(), MIXES.len() + 2 * START.len());
     }
 }

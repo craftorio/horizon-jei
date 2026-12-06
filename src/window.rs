@@ -42,7 +42,12 @@ pub(crate) fn panel(draw: &mut dyn DrawContext, r: [f32; 4]) {
 }
 
 pub(crate) fn slot_frame(draw: &mut dyn DrawContext, at: [f32; 2]) {
-    if !draw.sprite("horizon/jei/slot", [0.0, 0.0, 18.0, 18.0], [at[0], at[1], 18.0, 18.0], None) {
+    if !draw.sprite(
+        "horizon/jei/slot",
+        [0.0, 0.0, 18.0, 18.0],
+        [at[0], at[1], 18.0, 18.0],
+        None,
+    ) {
         draw.fill([at[0], at[1], 18.0, 18.0], 0xFF37_3737);
         draw.fill([at[0] + 1.0, at[1] + 1.0, 17.0, 17.0], 0xFFFF_FFFF);
         draw.fill([at[0] + 1.0, at[1] + 1.0, 16.0, 16.0], 0xFF8B_8B8B);
@@ -51,7 +56,13 @@ pub(crate) fn slot_frame(draw: &mut dyn DrawContext, at: [f32; 2]) {
 
 /// World Gen's graph: one bar per block of height, the world's bottom on the left, scaled to the fullest layer;
 /// the pointer over it says the Y and the share there.
-fn draw_graph(draw: &mut dyn DrawContext, g: &crate::view::Graph, at: [f32; 2], mouse: [f32; 2], targets: &mut Vec<([f32; 4], Target)>) {
+fn draw_graph(
+    draw: &mut dyn DrawContext,
+    g: &crate::view::Graph,
+    at: [f32; 2],
+    mouse: [f32; 2],
+    targets: &mut Vec<([f32; 4], Target)>,
+) {
     // Just Enough Resources' graph: red bars over the card, an axis on the left and the bottom, Y labels under it.
     let [gx, gy, gw, gh] = g.rect;
     let (gx, gy) = (at[0] + gx, at[1] + gy);
@@ -66,7 +77,9 @@ fn draw_graph(draw: &mut dyn DrawContext, g: &crate::view::Graph, at: [f32; 2], 
     for c in 0..cols {
         // Each column takes the fullest layer it covers.
         let from = (c as f32 / cols as f32 * n) as usize;
-        let to = (((c + 1) as f32 / cols as f32 * n) as usize).max(from + 1).min(g.values.len());
+        let to = (((c + 1) as f32 / cols as f32 * n) as usize)
+            .max(from + 1)
+            .min(g.values.len());
         let v = g.values[from..to].iter().copied().fold(0.0f32, f32::max);
         let h = (v / most * (gh - 2.0)).round();
         if h > 0.0 {
@@ -87,7 +100,13 @@ fn draw_graph(draw: &mut dyn DrawContext, g: &crate::view::Graph, at: [f32; 2], 
     }
     if inside([gx, gy, gw, gh], mouse) {
         let i = ((((mouse[0] - gx - 2.0) / (gw - 2.0)) * n) as usize).min(g.values.len() - 1);
-        targets.push(([gx, gy, gw, gh], Target::Hover(vec![format!("Y {}", g.bottom + i as i32), format!("{:.3}% of blocks", g.values[i])])));
+        targets.push((
+            [gx, gy, gw, gh],
+            Target::Hover(vec![
+                format!("Y {}", g.bottom + i as i32),
+                format!("{:.3}% of blocks", g.values[i]),
+            ]),
+        ));
     }
 }
 
@@ -156,12 +175,22 @@ pub(crate) fn button(draw: &mut dyn DrawContext, r: [f32; 4], hover: bool, enabl
 
 #[allow(dead_code)]
 fn button_sprite(draw: &mut dyn DrawContext, r: [f32; 4], hover: bool, enabled: bool) {
-    let name = if !enabled { "horizon/jei/button_disabled_v2" } else if hover { "horizon/jei/button_highlight_v2" } else { "horizon/jei/button_enabled_v2" };
+    let name = if !enabled {
+        "horizon/jei/button_disabled_v2"
+    } else if hover {
+        "horizon/jei/button_highlight_v2"
+    } else {
+        "horizon/jei/button_enabled_v2"
+    };
     draw.gui_nine_slice(name, r, 0xFFFF_FFFF);
 }
 
 fn arrow_icon(draw: &mut dyn DrawContext, at: [f32; 2], next: bool) {
-    let name = if next { "horizon/jei/icons/arrow_next_v2" } else { "horizon/jei/icons/arrow_previous_v2" };
+    let name = if next {
+        "horizon/jei/icons/arrow_next_v2"
+    } else {
+        "horizon/jei/icons/arrow_previous_v2"
+    };
     if !draw.sprite(name, [0.0, 0.0, 9.0, 7.0], [at[0], at[1], 9.0, 7.0], None) {
         draw.text(if next { ">" } else { "<" }, at, 0xFFFF_FFFF, true);
     }
@@ -176,7 +205,12 @@ fn stack_at<'a>(stacks: &[(ItemKey, u32)], components: &'a [String], i: usize) -
 
 /// The index of the stack a slot shows: the latest pick of its recipe it holds (so slots holding the same tag show
 /// the same choice, as JEI's focus links them), else its cycle at `millis`. // jeiA
-pub(crate) fn shown_index(stacks: &[(ItemKey, u32)], components: &[String], millis: u64, picks: &[(ItemKey, String)]) -> Option<usize> {
+pub(crate) fn shown_index(
+    stacks: &[(ItemKey, u32)],
+    components: &[String],
+    millis: u64,
+    picks: &[(ItemKey, String)],
+) -> Option<usize> {
     if stacks.is_empty() {
         return None;
     }
@@ -190,7 +224,13 @@ pub(crate) fn shown_index(stacks: &[(ItemKey, u32)], components: &[String], mill
 
 /// Steps a slot `by` places from the stack it shows (`shown`), and picks that stack for its recipe: the picks this
 /// slot could show give way, so the new one is shown here and in every slot that can hold it. // jeiA
-pub(crate) fn step(picks: &mut Vec<(ItemKey, String)>, stacks: &[(ItemKey, u32)], components: &[String], shown: usize, by: i32) {
+pub(crate) fn step(
+    picks: &mut Vec<(ItemKey, String)>,
+    stacks: &[(ItemKey, u32)],
+    components: &[String],
+    shown: usize,
+    by: i32,
+) {
     let n = stacks.len() as i32;
     if n < 2 {
         return;
@@ -236,7 +276,11 @@ pub(crate) fn wrap(draw: &dyn DrawContext, text: &str, width: f32) -> Vec<String
     for para in text.split('\n') {
         let mut line = String::new();
         for word in para.split_whitespace() {
-            let candidate = if line.is_empty() { word.to_owned() } else { format!("{line} {word}") };
+            let candidate = if line.is_empty() {
+                word.to_owned()
+            } else {
+                format!("{line} {word}")
+            };
             if draw.text_width(&candidate) > width && !line.is_empty() {
                 lines.push(std::mem::replace(&mut line, word.to_owned()));
             } else {
@@ -251,15 +295,27 @@ pub(crate) fn wrap(draw: &dyn DrawContext, text: &str, width: f32) -> Vec<String
 fn card_height(card: &Card, draw: &dyn DrawContext, host: &dyn ClientHost) -> f32 {
     let mut h = card.size[1];
     // Information cards grow with their text.
-    let info: Vec<&str> = card.texts.iter().filter(|t| t.1.starts_with('\u{1}')).map(|t| t.1.as_str()).collect();
+    let info: Vec<&str> = card
+        .texts
+        .iter()
+        .filter(|t| t.1.starts_with('\u{1}'))
+        .map(|t| t.1.as_str())
+        .collect();
     if !info.is_empty() {
-        let lines: usize = info.iter().map(|t| wrap(draw, &text_of(host, t), card.size[0]).len()).sum();
+        let lines: usize = info
+            .iter()
+            .map(|t| wrap(draw, &text_of(host, t), card.size[0]).len())
+            .sum();
         h = 24.0 + lines as f32 * 10.0;
     }
     // Wrapped lines (`"wrap"`): the card grows to the last one's bottom.
     for (p, t, _) in &card.texts {
         if let Some(rest) = t.strip_prefix(['\u{4}', '\u{5}']) {
-            let width = if t.starts_with('\u{5}') { card.size[0] } else { card.size[0] - p[0] };
+            let width = if t.starts_with('\u{5}') {
+                card.size[0]
+            } else {
+                card.size[0] - p[0]
+            };
             let n = wrap(draw, &text_of(host, rest), width).len();
             h = h.max(p[1] + 10.0 * n as f32);
         }
@@ -274,7 +330,12 @@ pub(crate) fn draw(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawCont
     bookmarks::draw(jei, host, draw, mouse);
     let Some(w) = jei.window.clone() else { return };
     let [sw, sh] = draw.size();
-    let widest = w.tabs.iter().flat_map(|(_, cards)| cards.iter()).map(|i| jei.cards[*i].size[0]).fold(160.0, f32::max);
+    let widest = w
+        .tabs
+        .iter()
+        .flat_map(|(_, cards)| cards.iter())
+        .map(|i| jei.cards[*i].size[0])
+        .fold(160.0, f32::max);
     let width = (widest + 40.0).max(196.0).min(sw - 50.0);
     // The tabs sit above the window: keep them on screen.
     let most = (sh - TAB - 12.0).min(260.0);
@@ -296,7 +357,10 @@ pub(crate) fn draw(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawCont
     }
     let mut height = (40.0 + fullest + 8.0).clamp(110.0, most.max(110.0));
     let mut width = width;
-    let (mut x0, mut y0) = (((sw - width) / 2.0).floor(), (TAB + 4.0 + (sh - TAB - 8.0 - height) / 2.0).floor());
+    let (mut x0, mut y0) = (
+        ((sw - width) / 2.0).floor(),
+        (TAB + 4.0 + (sh - TAB - 8.0 - height) / 2.0).floor(),
+    );
     // JEI's recipe screen takes the container's place: the window covers the container (the screen under it stays
     // drawn, so the game's item panel beside it stays live), centred on it.
     if let Some([sx, sy, sw_, sh_]) = jei.screen_rect {
@@ -343,7 +407,8 @@ pub(crate) fn draw(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawCont
     let title = tr(host, &category.title, &category.title);
     let tw = draw.text_width(&title);
     draw.text(&title, [x0 + (width - tw) / 2.0, row + 3.0], 0xFFFF_FFFF, true);
-    jei.targets.push(([x0 + (width - tw) / 2.0, row, tw, 12.0], Target::Title));
+    jei.targets
+        .push(([x0 + (width - tw) / 2.0, row, tw, 12.0], Target::Title));
     // Cards that fit, then the page row.
     let top = row + 34.0 + PAD;
     let page = w.page.min(pages.len() - 1);
@@ -405,10 +470,25 @@ pub(crate) fn draw(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawCont
 }
 
 #[allow(clippy::too_many_arguments)]
-fn draw_card(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawContext, card: &Card, ci: usize, at: [f32; 2], h: f32, mouse: [f32; 2], checks: &mut Vec<(i32, String)>) {
+fn draw_card(
+    jei: &mut Jei,
+    host: &dyn ClientHost,
+    draw: &mut dyn DrawContext,
+    card: &Card,
+    ci: usize,
+    at: [f32; 2],
+    h: f32,
+    mouse: [f32; 2],
+    checks: &mut Vec<(i32, String)>,
+) {
     let [x, y] = at;
     // jeiA: a held recipe's slots stay at the time it was held and show its picks.
-    let (time, picks) = match jei.window.as_ref().and_then(|w| w.hold.as_ref()).filter(|h| h.card == ci) {
+    let (time, picks) = match jei
+        .window
+        .as_ref()
+        .and_then(|w| w.hold.as_ref())
+        .filter(|h| h.card == ci)
+    {
         Some(h) => (h.since, h.picks.clone()),
         None => (jei.millis, Vec::new()),
     };
@@ -436,7 +516,11 @@ fn draw_card(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawContext, c
             }
             plus = Some((Some(display), check.result));
         }
-    } else if let Some(menu) = jei.menu.clone().filter(|menu| crate::api::transfers_into(menu, &jei.categories[card.category].id)) {
+    } else if let Some(menu) = jei
+        .menu
+        .clone()
+        .filter(|menu| crate::api::transfers_into(menu, &jei.categories[card.category].id))
+    {
         // A mod moves this category into the open menu (`menu_transfer`). The server's part answers the click; the
         // mod's client-side dry run (`api::register_transfer_state`), if it has one, marks the cells and the tooltip.
         let _ = menu;
@@ -455,13 +539,22 @@ fn draw_card(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawContext, c
             .slots
             .iter()
             .filter(|s| s.role == Role::Input && !s.stacks.is_empty())
-            .filter_map(|s| Some(crate::api::TransferCell { cell: s.cell?, items: s.stacks.iter().map(|(k, _)| *k).collect() }))
+            .filter_map(|s| {
+                Some(crate::api::TransferCell {
+                    cell: s.cell?,
+                    items: s.stacks.iter().map(|(k, _)| *k).collect(),
+                })
+            })
             .collect();
         if let Some(state) = state_fn(host, &menu, &category, &cells) {
             jei.plus_states.insert(card.recipe.clone(), state);
         }
     }
-    let marks: Vec<(u32, u32)> = jei.plus_states.get(&card.recipe).map(|s| s.marks.clone()).unwrap_or_default();
+    let marks: Vec<(u32, u32)> = jei
+        .plus_states
+        .get(&card.recipe)
+        .map(|s| s.marks.clone())
+        .unwrap_or_default();
     // JEI marks the missing ingredients only while the pointer is on "+".
     let plus_rect = [x + card.size[0] + PAD + 3.0, y + h + PAD - 13.0, 13.0, 13.0];
     let on_plus = plus.is_some() && inside(plus_rect, mouse);
@@ -487,10 +580,19 @@ fn draw_card(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawContext, c
         // jeiA: the stack shown is the recipe's pick when it holds one, else the cycle's; the tooltip, R/U and "+"
         // all take that one.
         let index = shown_index(&s.stacks, &s.components, time, &picks);
-        let json = index.and_then(|i| s.components.get(i)).filter(|c| !c.is_empty()).cloned();
+        let json = index
+            .and_then(|i| s.components.get(i))
+            .filter(|c| !c.is_empty())
+            .cloned();
         let now = index.map(|i| s.stacks[i]);
         if let Some(i) = index {
-            jei.slots_at.push(SlotAt { rect: [sx[0], sx[1], SLOT, SLOT], card: ci, slot: si, index: i, count: s.stacks.len() });
+            jei.slots_at.push(SlotAt {
+                rect: [sx[0], sx[1], SLOT, SLOT],
+                card: ci,
+                slot: si,
+                index: i,
+                count: s.stacks.len(),
+            });
         }
         if let (Some((item, count)), Some(json)) = (now, json) {
             // A stack with components (a subtype): drawn as itself, and its focus is its subtype.
@@ -510,7 +612,15 @@ fn draw_card(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawContext, c
         if let Some(c) = s.chance.filter(|c| *c < 1.0) {
             // Short, as JER writes them: whole percents from 10 up, one decimal under.
             let pct = c * 100.0;
-            let t = if pct >= 9.95 { format!("{pct:.0}%") } else if pct >= 0.95 { format!("{pct:.1}%") } else if pct >= 0.1 { format!("{pct:.1}%").trim_start_matches('0').to_owned() } else { "<.1%".to_owned() };
+            let t = if pct >= 9.95 {
+                format!("{pct:.0}%")
+            } else if pct >= 0.95 {
+                format!("{pct:.1}%")
+            } else if pct >= 0.1 {
+                format!("{pct:.1}%").trim_start_matches('0').to_owned()
+            } else {
+                "<.1%".to_owned()
+            };
             let tw = draw.text_width(&t);
             draw.text(&t, [sx[0] + ((18.0 - tw) / 2.0).floor(), sx[1] + 19.0], TEXT, false);
         }
@@ -548,7 +658,8 @@ fn draw_card(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawContext, c
         if let Some((sprite, uv)) = &wl.overlay {
             draw.sprite(sprite, *uv, [wx, wy, ww, wh], None);
         }
-        jei.targets.push(([wx, wy, ww, wh], Target::Fluid(wl.fluid.clone(), wl.amount)));
+        jei.targets
+            .push(([wx, wy, ww, wh], Target::Fluid(wl.fluid.clone(), wl.amount)));
     }
     for (item, p) in &card.icons {
         draw.item(*item, [x + p[0], y + p[1]], 16.0);
@@ -562,12 +673,22 @@ fn draw_card(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawContext, c
     for (sprite, uv, p, period) in &card.animated {
         let shown = ((jei.millis % *period as u64) as f32 / *period as f32 * uv[2]).floor();
         if shown > 0.0 {
-            draw.sprite(sprite, [uv[0], uv[1], shown, uv[3]], [x + p[0], y + p[1], shown, uv[3]], None);
+            draw.sprite(
+                sprite,
+                [uv[0], uv[1], shown, uv[3]],
+                [x + p[0], y + p[1], shown, uv[3]],
+                None,
+            );
         }
     }
     for a in &card.animations {
         if let Some((uv, off)) = a.part(jei.millis) {
-            draw.sprite(&a.sprite, uv, [x + a.at[0] + off[0], y + a.at[1] + off[1], uv[2], uv[3]], None);
+            draw.sprite(
+                &a.sprite,
+                uv,
+                [x + a.at[0] + off[0], y + a.at[1] + off[1], uv[2], uv[3]],
+                None,
+            );
         }
     }
     for ct in &card.cycle_texts {
@@ -611,7 +732,11 @@ fn draw_card(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawContext, c
             let text = text_of(host, rest);
             let width = if centered { card.size[0] } else { card.size[0] - p[0] };
             for (i, line) in wrap(draw, &text, width).into_iter().enumerate() {
-                let lx = if centered { x + ((card.size[0] - draw.text_width(&line)) / 2.0).floor() } else { x + p[0] };
+                let lx = if centered {
+                    x + ((card.size[0] - draw.text_width(&line)) / 2.0).floor()
+                } else {
+                    x + p[0]
+                };
                 draw.text(&line, [lx, y + p[1] + 10.0 * i as f32], *colour, false);
             }
             continue;
@@ -634,7 +759,10 @@ fn draw_card(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawContext, c
                     cut.pop();
                 }
                 draw.text(&format!("{}…", cut.trim_end()), [x + p[0], y + p[1]], *colour, false);
-                jei.targets.push(([x + p[0], y + p[1] - 1.0, room, 10.0], Target::Hover(vec![text.clone()])));
+                jei.targets.push((
+                    [x + p[0], y + p[1] - 1.0, room, 10.0],
+                    Target::Hover(vec![text.clone()]),
+                ));
             }
         }
     }
@@ -644,13 +772,18 @@ fn draw_card(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawContext, c
     if let Some((kind, snbt, r)) = &card.entity {
         let rect = [x + r[0], y + r[1], x + r[0] + r[2], y + r[1] + r[3]];
         let data = mod_api::Compound::new();
-        let entity = if snbt.is_empty() { GuiEntity::kind(kind.clone()) } else { GuiEntity::with_data(kind.clone(), crate::sources::client::snbt(snbt).unwrap_or(data)) };
+        let entity = if snbt.is_empty() {
+            GuiEntity::kind(kind.clone())
+        } else {
+            GuiEntity::with_data(kind.clone(), crate::sources::client::snbt(snbt).unwrap_or(data))
+        };
         // Feet a little above the box's bottom (small mobs' legs stay in), the tallest mobs still fit.
         let size = (r[3] * 0.34).max(8.0);
         let _ = draw.entity(&entity, GuiEntityView::new(rect, size, -0.35, GuiEntityLook::At(mouse)));
     }
     for (r, lines) in &card.hovers {
-        jei.targets.push(([x + r[0], y + r[1], r[2], r[3]], Target::Hover(lines.clone())));
+        jei.targets
+            .push(([x + r[0], y + r[1], r[2], r[3]], Target::Hover(lines.clone())));
     }
     if let Some((display, result)) = plus {
         let r = plus_rect;
@@ -662,8 +795,14 @@ fn draw_card(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawContext, c
             draw.fill([r[0] + 1.0, r[1] + 1.0, r[2] - 2.0, r[3] - 2.0], tint);
         }
         let tw = draw.text_width("+");
-        draw.text("+", [r[0] + ((r[2] - tw) / 2.0).floor() + 0.5, r[1] + 3.0], if usable { 0xFFFF_FFFF } else { 0xFFA0_A0A0 }, true);
-        jei.targets.push((r, Target::Plus(display, card.recipe.clone(), screen_plus)));
+        draw.text(
+            "+",
+            [r[0] + ((r[2] - tw) / 2.0).floor() + 0.5, r[1] + 3.0],
+            if usable { 0xFFFF_FFFF } else { 0xFFA0_A0A0 },
+            true,
+        );
+        jei.targets
+            .push((r, Target::Plus(display, card.recipe.clone(), screen_plus)));
     }
 }
 
@@ -674,12 +813,18 @@ pub(crate) fn tooltip(jei: &Jei, host: &dyn ClientHost, draw: &mut dyn DrawConte
     match target {
         Target::Stack(_) | Target::Sub(_, _) => {
             let (item, stack) = match &target {
-                Target::Sub(item, json) => (*item, crate::api::stack_with(*item, 1, json).unwrap_or_else(|| ItemStack::of(*item))),
+                Target::Sub(item, json) => (
+                    *item,
+                    crate::api::stack_with(*item, 1, json).unwrap_or_else(|| ItemStack::of(*item)),
+                ),
                 Target::Stack(item) => (*item, ItemStack::of(*item)),
                 _ => unreachable!(),
             };
             let advanced = host.gui_options().advanced_item_tooltips;
-            for e in ItemResource::of(&stack).tooltip(host, advanced, jei.creative).unwrap_or_default() {
+            for e in ItemResource::of(&stack)
+                .tooltip(host, advanced, jei.creative)
+                .unwrap_or_default()
+            {
                 if let TooltipElement::Text(t, _) = e {
                     lines.push(t);
                 }
@@ -687,7 +832,13 @@ pub(crate) fn tooltip(jei: &Jei, host: &dyn ClientHost, draw: &mut dyn DrawConte
             // The game's tooltip already ends in the mod's name: JEI adds none of its own (it showed twice).
             let _ = item;
             // jeiA: a slot with alternatives says how to step through them, and which one this is.
-            if let Some(sa) = jei.slots_at.iter().rev().find(|s| inside(s.rect, mouse)).filter(|s| s.count > 1) {
+            if let Some(sa) = jei
+                .slots_at
+                .iter()
+                .rev()
+                .find(|s| inside(s.rect, mouse))
+                .filter(|s| s.count > 1)
+            {
                 let hint = tr(host, "jei.tooltip.cycle", "Scroll for the others");
                 lines.push(Text::literal(format!("§8{hint} ({}/{})", sa.index + 1, sa.count)));
             }
@@ -709,7 +860,9 @@ pub(crate) fn tooltip(jei: &Jei, host: &dyn ClientHost, draw: &mut dyn DrawConte
             }
         }
         Target::Plus(display, _, _) => {
-            let key = match display.map_or(Some(RecipeTransferResult::Moves), |d| jei.checks.get(&d).map(|c| c.result)) {
+            let key = match display.map_or(Some(RecipeTransferResult::Moves), |d| {
+                jei.checks.get(&d).map(|c| c.result)
+            }) {
                 Some(RecipeTransferResult::Moves) => "jei.tooltip.transfer",
                 Some(RecipeTransferResult::Missing) => "jei.tooltip.error.recipe.transfer.missing",
                 Some(RecipeTransferResult::NoRoom) => "jei.tooltip.error.recipe.transfer.inventory.full",
@@ -737,9 +890,16 @@ pub(crate) fn tooltip(jei: &Jei, host: &dyn ClientHost, draw: &mut dyn DrawConte
 
 /// JEI writes amounts in buckets and mB: 1.5 B, 250 mB.
 pub(crate) fn fmt_amount(mb: u32) -> String {
-    if mb >= 1000 && mb % 100 == 0 {
+    if mb >= 1000 && mb.is_multiple_of(100) {
         let b = mb as f32 / 1000.0;
-        format!("{} B", if b.fract() == 0.0 { format!("{b:.0}") } else { format!("{b}") })
+        format!(
+            "{} B",
+            if b.fract() == 0.0 {
+                format!("{b:.0}")
+            } else {
+                format!("{b}")
+            }
+        )
     } else {
         format!("{mb} mB")
     }
@@ -790,11 +950,7 @@ pub(crate) fn click(jei: &mut Jei, at: [f32; 2], button: i32, shift: bool) -> bo
             return true;
         }
         Some(Target::Stack(item)) => {
-            if shift && jei.creative {
-                jei.actions.push(Action::Give(item, 64));
-            } else {
-                jei.open(Focus::Item(item), button == 1);
-            }
+            jei.open(Focus::Item(item), button == 1);
             return true;
         }
         Some(Target::Fluid(fluid, _)) => {
@@ -807,7 +963,11 @@ pub(crate) fn click(jei: &mut Jei, at: [f32; 2], button: i32, shift: bool) -> bo
                 jei.close();
             } else if jei.plus_states.get(&recipe).is_some_and(|s| s.blocked) {
                 // The mod's dry run blocks "+" (nothing to move): the click does nothing, as JEI's inactive button.
-            } else if display.is_none_or(|d| jei.checks.get(&d).is_some_and(|c| c.result == RecipeTransferResult::Moves)) {
+            } else if display.is_none_or(|d| {
+                jei.checks
+                    .get(&d)
+                    .is_some_and(|c| c.result == RecipeTransferResult::Moves)
+            }) {
                 jei.actions.push(Action::Transfer(recipe, shift));
                 jei.close();
             }
@@ -815,11 +975,16 @@ pub(crate) fn click(jei: &mut Jei, at: [f32; 2], button: i32, shift: bool) -> bo
         }
         // A card's own tooltip area takes the click as the card does.
         Some(Target::Hover(_)) => return true,
-        Some(Target::Bookmark(_)) | Some(Target::Close) | Some(Target::Back) => return false,
+        Some(Target::Bookmark(_)) => return false,
         // The item list's own controls: `list::press` takes them before the window is asked.
-        Some(Target::ListPrev | Target::ListNext | Target::ListSearch | Target::ListOptions | Target::ListOption(_) | Target::Card(_)) => return false,
-        // A card's own tooltip area: nothing to press.
-        Some(Target::Hover(_)) => return true,
+        Some(
+            Target::ListPrev
+            | Target::ListNext
+            | Target::ListSearch
+            | Target::ListOptions
+            | Target::ListOption(_)
+            | Target::Card(_),
+        ) => return false,
         None => {
             if !inside(rect, at) {
                 // A click beside the window closes it, as clicking off JEI's recipe screen goes back.
@@ -836,15 +1001,35 @@ pub(crate) fn click(jei: &mut Jei, at: [f32; 2], button: i32, shift: bool) -> bo
 pub(crate) fn scroll(jei: &mut Jei, dy: f64, at: [f32; 2]) {
     // jeiA: the wheel over a slot with alternatives steps through them (up: the one before), holding its recipe
     // still until the pointer leaves it; elsewhere it turns the page.
-    if let Some(sa) = jei.slots_at.iter().rev().find(|s| inside(s.rect, at)).filter(|s| s.count > 1).copied() {
-        let by = if dy > 0.0 { -1 } else if dy < 0.0 { 1 } else { return };
+    if let Some(sa) = jei
+        .slots_at
+        .iter()
+        .rev()
+        .find(|s| inside(s.rect, at))
+        .filter(|s| s.count > 1)
+        .copied()
+    {
+        let by = if dy > 0.0 {
+            -1
+        } else if dy < 0.0 {
+            1
+        } else {
+            return;
+        };
         let millis = jei.millis;
-        let Some(slot) = jei.cards.get(sa.card).and_then(|c| c.slots.get(sa.slot)).cloned() else { return };
+        let Some(slot) = jei.cards.get(sa.card).and_then(|c| c.slots.get(sa.slot)).cloned() else {
+            return;
+        };
         let recipe = jei.cards[sa.card].recipe.clone();
         if let Some(w) = jei.window.as_mut() {
             let hold = match &mut w.hold {
                 Some(h) if h.card == sa.card => h,
-                other => other.insert(Hold { card: sa.card, recipe, since: millis, picks: Vec::new() }),
+                other => other.insert(Hold {
+                    card: sa.card,
+                    recipe,
+                    since: millis,
+                    picks: Vec::new(),
+                }),
             };
             step(&mut hold.picks, &slot.stacks, &slot.components, sa.index, by);
         }
@@ -856,14 +1041,6 @@ pub(crate) fn scroll(jei: &mut Jei, dy: f64, at: [f32; 2]) {
         } else if dy < 0.0 {
             w.page += 1;
         }
-    }
-}
-
-/// The card under the pointer: none here, kept for the stack keys.
-pub(crate) fn hovered_stack(jei: &Jei, at: [f32; 2]) -> Option<ItemKey> {
-    match jei.target_at(at) {
-        Some(Target::Stack(k)) | Some(Target::Sub(k, _)) => Some(k),
-        _ => None,
     }
 }
 
@@ -947,7 +1124,10 @@ mod cycle_tests {
     #[test]
     fn subtypes_step_by_their_components() {
         let potions = list(&[6, 6, 6]);
-        let comps: Vec<String> = ["{\"p\":\"a\"}", "{\"p\":\"b\"}", "{\"p\":\"c\"}"].iter().map(|s| (*s).to_owned()).collect();
+        let comps: Vec<String> = ["{\"p\":\"a\"}", "{\"p\":\"b\"}", "{\"p\":\"c\"}"]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect();
         let mut picks = Vec::new();
         step(&mut picks, &potions, &comps, 0, 1);
         assert_eq!(shown_index(&potions, &comps, 0, &picks), Some(1));

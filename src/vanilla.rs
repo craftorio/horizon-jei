@@ -19,16 +19,36 @@ pub(crate) const CATEGORIES: &[(&str, &str, &str, &[&str])] = &[
         "minecraft:crafting_table",
         &["minecraft:crafting"],
     ),
-    ("minecraft:smelting", "jei.category.smelting", "minecraft:furnace", &["minecraft:smelting"]),
-    ("minecraft:blasting", "jei.category.blasting", "minecraft:blast_furnace", &["minecraft:blasting"]),
-    ("minecraft:smoking", "jei.category.smoking", "minecraft:smoker", &["minecraft:smoking"]),
+    (
+        "minecraft:smelting",
+        "jei.category.smelting",
+        "minecraft:furnace",
+        &["minecraft:smelting"],
+    ),
+    (
+        "minecraft:blasting",
+        "jei.category.blasting",
+        "minecraft:blast_furnace",
+        &["minecraft:blasting"],
+    ),
+    (
+        "minecraft:smoking",
+        "jei.category.smoking",
+        "minecraft:smoker",
+        &["minecraft:smoking"],
+    ),
     (
         "minecraft:campfire_cooking",
         "jei.category.campfire",
         "minecraft:campfire",
         &["minecraft:campfire_cooking"],
     ),
-    ("minecraft:stonecutting", "jei.category.stonecutter", "minecraft:stonecutter", &["minecraft:stonecutting"]),
+    (
+        "minecraft:stonecutting",
+        "jei.category.stonecutter",
+        "minecraft:stonecutter",
+        &["minecraft:stonecutting"],
+    ),
     (
         "minecraft:smithing",
         "jei.category.smithing",
@@ -36,8 +56,18 @@ pub(crate) const CATEGORIES: &[(&str, &str, &str, &[&str])] = &[
         &["minecraft:smithing"],
     ),
     ("minecraft:fuel", "jei.category.fuel", "minecraft:furnace", &[]),
-    ("minecraft:brewing", "jei.category.brewing", "minecraft:brewing_stand", &[]),
-    ("minecraft:compostable", "jei.category.compostable", "minecraft:composter", &[]),
+    (
+        "minecraft:brewing",
+        "jei.category.brewing",
+        "minecraft:brewing_stand",
+        &[],
+    ),
+    (
+        "minecraft:compostable",
+        "jei.category.compostable",
+        "minecraft:composter",
+        &[],
+    ),
     ("minecraft:anvil", "jei.category.anvil", "minecraft:anvil", &[]),
 ];
 
@@ -52,16 +82,20 @@ fn extra_catalysts(category: &str) -> &'static [&'static str] {
 }
 
 pub(crate) struct Ctx<'a> {
-    pub host: &'a dyn Host,
+    pub host: &'a dyn ClientHost,
     pub ids: &'a HashMap<String, ItemKey>,
     pub fuels: &'a [ItemKey],
-    /// The registered potions' ids, in registry order (`ClientHost::potions`).
+    /// The registered potions' ids, in registry order (the `minecraft:potion` registry).
     pub potions: &'a [String],
 }
 
 impl Ctx<'_> {
     pub(crate) fn key(&self, id: &str) -> Option<ItemKey> {
-        let id = if id.contains(':') { id.to_owned() } else { format!("minecraft:{id}") };
+        let id = if id.contains(':') {
+            id.to_owned()
+        } else {
+            format!("minecraft:{id}")
+        };
         self.ids.get(&id).copied()
     }
     /// An ingredient's items, as its display lists them.
@@ -91,7 +125,9 @@ impl Ctx<'_> {
         }
         let id = v.get("id").or_else(|| v.get("item")).and_then(Value::as_str);
         let count = v.get("count").and_then(Value::as_u64).unwrap_or(1).max(1) as u32;
-        id.and_then(|id| self.key(id)).map(|k| vec![(k, count)]).unwrap_or_default()
+        id.and_then(|id| self.key(id))
+            .map(|k| vec![(k, count)])
+            .unwrap_or_default()
     }
     fn stack(&self, s: &ItemStack) -> Vec<(ItemKey, u32)> {
         vec![(s.item(), s.count())]
@@ -104,7 +140,12 @@ pub(crate) fn categories(cx: &Ctx<'_>) -> Vec<Category> {
         .map(|(id, title, icon, _)| {
             let mut catalysts: Vec<ItemKey> = cx.key(icon).into_iter().collect();
             catalysts.extend(extra_catalysts(id).iter().filter_map(|c| cx.key(c)));
-            Category { id: (*id).to_owned(), title: (*title).to_owned(), icon: cx.key(icon), catalysts }
+            Category {
+                id: (*id).to_owned(),
+                title: (*title).to_owned(),
+                icon: cx.key(icon),
+                catalysts,
+            }
         })
         .collect()
 }
@@ -125,8 +166,16 @@ pub(crate) fn cards(cx: &Ctx<'_>) -> Vec<Card> {
                 let ticks = cx.host.item_burn_time(*fuel).unwrap_or(0);
                 let mut c = Card::new(index, [82.0, 36.0], "");
                 c.slot([1.0, 18.0], Role::Input, vec![(*fuel, 1)]);
-                c.texts.push(([24.0, 4.0], format!("\u{2}jei.tooltip.burn.ticks\u{3}{ticks}"), 0xFF80_8080));
-                c.texts.push(([24.0, 14.0], format!("\u{2}jei.tooltip.burn.items\u{3}{:.1}", ticks as f32 / 200.0), 0xFF80_8080));
+                c.texts.push((
+                    [24.0, 4.0],
+                    format!("\u{2}jei.tooltip.burn.ticks\u{3}{ticks}"),
+                    0xFF80_8080,
+                ));
+                c.texts.push((
+                    [24.0, 14.0],
+                    format!("\u{2}jei.tooltip.burn.items\u{3}{:.1}", ticks as f32 / 200.0),
+                    0xFF80_8080,
+                ));
                 out.push(c);
             }
         }
@@ -155,11 +204,17 @@ fn items_by_id<'a>(cx: &'a Ctx<'_>) -> Vec<(&'a str, ItemKey)> {
 fn compost_cards(cx: &Ctx<'_>, index: usize) -> Vec<Card> {
     let mut out = Vec::new();
     for (_, k) in items_by_id(cx) {
-        let Some(chance) = cx.host.item_compost_chance(k).filter(|c| *c > 0.0) else { continue };
+        let Some(chance) = cx.host.item_compost_chance(k).filter(|c| *c > 0.0) else {
+            continue;
+        };
         let mut c = Card::new(index, [120.0, 18.0], "");
         c.slot([1.0, 1.0], Role::Input, vec![(k, 1)]);
         let pct = (chance * 100.0).round() as u32;
-        c.texts.push(([24.0, 5.0], format!("\u{2}jei.tooltip.compostable\u{3}{pct}%"), 0xFF80_8080));
+        c.texts.push((
+            [24.0, 5.0],
+            format!("\u{2}jei.tooltip.compostable\u{3}{pct}%"),
+            0xFF80_8080,
+        ));
         out.push(c);
     }
     out
@@ -179,8 +234,20 @@ fn anvil_cards(cx: &Ctx<'_>, index: usize) -> Vec<Card> {
             }
         }
     }
-    const COMMON: [&str; 12] =
-        ["ingot", "gem", "leather", "diamond", "scute", "membrane", "planks", "cobblestone", "emerald", "quartz", "crystal", "plate"];
+    const COMMON: [&str; 12] = [
+        "ingot",
+        "gem",
+        "leather",
+        "diamond",
+        "scute",
+        "membrane",
+        "planks",
+        "cobblestone",
+        "emerald",
+        "quartz",
+        "crystal",
+        "plate",
+    ];
     for (id, k) in &items {
         let path = id.split(':').nth(1).unwrap_or(id);
         if COMMON.iter().any(|c| path.contains(c)) && !materials.contains(k) {
@@ -190,10 +257,15 @@ fn anvil_cards(cx: &Ctx<'_>, index: usize) -> Vec<Card> {
     let damage = |d: u32| format!("{{\"minecraft:damage\":{d}}}");
     let mut out = Vec::new();
     for (_, item) in &items {
-        let Some(max) = cx.host.max_damage(*item).filter(|m| *m > 1) else { continue };
+        let Some(max) = cx.host.max_damage(*item).filter(|m| *m > 1) else {
+            continue;
+        };
         let worn = ItemResource::of(&ItemStack::of(*item));
-        let repairs: Vec<ItemKey> =
-            materials.iter().copied().filter(|m| worn.repairable(cx.host, &ItemResource::of(&ItemStack::of(*m)))).collect();
+        let repairs: Vec<ItemKey> = materials
+            .iter()
+            .copied()
+            .filter(|m| worn.repairable(cx.host, &ItemResource::of(&ItemStack::of(*m))))
+            .collect();
         // The inputs three quarters damaged, as JEI draws them.
         let worn_damage = max * 3 / 4;
         // Damaged + material: one material repairs a quarter of the durability.
@@ -252,7 +324,10 @@ fn anvil_cards(cx: &Ctx<'_>, index: usize) -> Vec<Card> {
                 }
                 c.slot([108.0, 1.0], Role::Output, levels.iter().map(|_| (*item, 1)).collect());
                 if let Some(s) = c.slots.last_mut() {
-                    s.components = levels.iter().map(|l| format!("{{\"minecraft:enchantments\":{{{id}:{l}}}}}")).collect();
+                    s.components = levels
+                        .iter()
+                        .map(|l| format!("{{\"minecraft:enchantments\":{{{id}:{l}}}}}"))
+                        .collect();
                 }
                 c.texts.push(([37.0, 5.0], "+".to_owned(), 0xFF80_8080));
                 c.arrow = Some([73.0, 1.0]);
@@ -267,14 +342,16 @@ const STEP: f32 = 18.0;
 
 /// The components a recipe file's `result` gives its stack, as compact JSON (`{"minecraft:custom_data":{..}}`).
 pub(crate) fn result_components(json: &Value) -> Option<String> {
-    json["result"].get("components").filter(|c| c.as_object().is_some_and(|o| !o.is_empty())).map(Value::to_string)
+    json["result"]
+        .get("components")
+        .filter(|c| c.as_object().is_some_and(|o| !o.is_empty()))
+        .map(Value::to_string)
 }
 
 /// The recipe's serializer, its file's `type` (`minecraft:crafting_shaped`); `kind` is its recipe type.
 pub(crate) fn serializer(r: &Recipe) -> &str {
     r.json["type"].as_str().unwrap_or(&r.kind)
 }
-
 
 fn card(cx: &Ctx<'_>, index: usize, category: &str, r: &Recipe) -> Option<Card> {
     let json = &*r.json;
@@ -283,10 +360,13 @@ fn card(cx: &Ctx<'_>, index: usize, category: &str, r: &Recipe) -> Option<Card> 
             let mut c = Card::new(index, [116.0, 54.0], &r.id);
             c.arrow = Some([61.0, 19.0]);
             c.transfer = true;
-            let result = if r.results.is_empty() { cx.result_json(&json["result"]) } else { cx.stack(&r.results[0]) };
+            let result = if r.results.is_empty() {
+                cx.result_json(&json["result"])
+            } else {
+                cx.stack(&r.results[0])
+            };
             if serializer(r) == "minecraft:crafting_shaped" {
-                let pattern: Vec<&str> =
-                    json["pattern"].as_array()?.iter().filter_map(Value::as_str).collect();
+                let pattern: Vec<&str> = json["pattern"].as_array()?.iter().filter_map(Value::as_str).collect();
                 let width = pattern.iter().map(|row| row.chars().count()).max().unwrap_or(0);
                 let mut keys: HashMap<char, Vec<(ItemKey, u32)>> = HashMap::new();
                 if let Some(map) = json["key"].as_object() {
@@ -309,15 +389,26 @@ fn card(cx: &Ctx<'_>, index: usize, category: &str, r: &Recipe) -> Option<Card> 
             } else if serializer(r) == "minecraft:crafting_transmute" {
                 c.shapeless = true;
                 c.slot([1.0, 1.0], Role::Input, cx.ingredient_json(&json["input"])).cell = Some(0);
-                c.slot([1.0 + STEP, 1.0], Role::Input, cx.ingredient_json(&json["material"])).cell = Some(1);
+                c.slot([1.0 + STEP, 1.0], Role::Input, cx.ingredient_json(&json["material"]))
+                    .cell = Some(1);
             } else if serializer(r) == "minecraft:crafting_shapeless" {
                 c.shapeless = true;
                 let list: Vec<Vec<(ItemKey, u32)>> = if r.ingredients.is_empty() {
-                    json["ingredients"].as_array()?.iter().map(|v| cx.ingredient_json(v)).collect()
+                    json["ingredients"]
+                        .as_array()?
+                        .iter()
+                        .map(|v| cx.ingredient_json(v))
+                        .collect()
                 } else {
                     r.ingredients.iter().map(|i| cx.ingredient(i)).collect()
                 };
-                let side = if list.len() <= 1 { 1 } else if list.len() <= 4 { 2 } else { 3 };
+                let side = if list.len() <= 1 {
+                    1
+                } else if list.len() <= 4 {
+                    2
+                } else {
+                    3
+                };
                 for (i, stacks) in list.into_iter().enumerate().take(9) {
                     c.slot(grid_at(crafting_index(i, side, side)), Role::Input, stacks).cell = Some(i as u32);
                 }
@@ -326,8 +417,11 @@ fn card(cx: &Ctx<'_>, index: usize, category: &str, r: &Recipe) -> Option<Card> 
                 return None;
             }
             // JEI draws the whole 3x3 grid: the cells no ingredient fills are empty slots.
-            let filled: Vec<[u32; 2]> =
-                c.slots.iter().map(|s| [((s.at[0] - 1.0) / STEP) as u32, ((s.at[1] - 1.0) / STEP) as u32]).collect();
+            let filled: Vec<[u32; 2]> = c
+                .slots
+                .iter()
+                .map(|s| [((s.at[0] - 1.0) / STEP) as u32, ((s.at[1] - 1.0) / STEP) as u32])
+                .collect();
             for y in 0..3u32 {
                 for x in 0..3u32 {
                     if !filled.contains(&[x, y]) {
@@ -345,8 +439,16 @@ fn card(cx: &Ctx<'_>, index: usize, category: &str, r: &Recipe) -> Option<Card> 
         "minecraft:smelting" | "minecraft:blasting" | "minecraft:smoking" | "minecraft:campfire_cooking" => {
             let campfire = category == "minecraft:campfire_cooking";
             let mut c = Card::new(index, [82.0, if campfire { 44.0 } else { 54.0 }], &r.id);
-            let input = r.ingredients.first().map(|i| cx.ingredient(i)).unwrap_or_else(|| cx.ingredient_json(&json["ingredient"]));
-            let result = r.results.first().map(|s| cx.stack(s)).unwrap_or_else(|| cx.result_json(&json["result"]));
+            let input = r
+                .ingredients
+                .first()
+                .map(|i| cx.ingredient(i))
+                .unwrap_or_else(|| cx.ingredient_json(&json["ingredient"]));
+            let result = r
+                .results
+                .first()
+                .map(|s| cx.stack(s))
+                .unwrap_or_else(|| cx.result_json(&json["result"]));
             c.slot([1.0, 1.0], Role::Input, input);
             if !campfire {
                 c.slot([1.0, 37.0], Role::Other, cx.fuels.iter().map(|k| (*k, 1)).collect());
@@ -357,17 +459,36 @@ fn card(cx: &Ctx<'_>, index: usize, category: &str, r: &Recipe) -> Option<Card> 
             // JEI's furnace card: the arrow fills from the left over the cooking time, the flame burns down from
             // the top over 300 ticks (the vanilla furnace's own sprites).
             use crate::api::{AnimStart, Animation};
-            c.animations.push(Animation { sprite: "container/furnace/burn_progress".into(), uv: [0.0, 0.0, 24.0, 16.0], at: [24.0, 18.0], ticks_per_cycle: ticks.max(1) as u32, start: AnimStart::Left, inverted: false });
+            c.animations.push(Animation {
+                sprite: "container/furnace/burn_progress".into(),
+                uv: [0.0, 0.0, 24.0, 16.0],
+                at: [24.0, 18.0],
+                ticks_per_cycle: ticks.max(1),
+                start: AnimStart::Left,
+                inverted: false,
+            });
             if !campfire {
-                c.animations.push(Animation { sprite: "container/furnace/lit_progress".into(), uv: [0.0, 0.0, 14.0, 14.0], at: [2.0, 20.0], ticks_per_cycle: 300, start: AnimStart::Top, inverted: true });
+                c.animations.push(Animation {
+                    sprite: "container/furnace/lit_progress".into(),
+                    uv: [0.0, 0.0, 14.0, 14.0],
+                    at: [2.0, 20.0],
+                    ticks_per_cycle: 300,
+                    start: AnimStart::Top,
+                    inverted: true,
+                });
             }
             let xp = r.experience.unwrap_or(0.0);
             // JEI writes the experience over the arrow and the time under it.
             if xp > 0.0 {
-                c.texts.push(([24.0, if campfire { 0.0 } else { 6.0 }], format!("{xp} XP"), 0xFF80_8080));
+                c.texts.push((
+                    [24.0, if campfire { 0.0 } else { 6.0 }],
+                    format!("{xp} XP"),
+                    0xFF80_8080,
+                ));
             }
             let secs = format!("{}s", ticks as f32 / 20.0);
-            c.texts.push(([24.0, if campfire { 36.0 } else { 38.0 }], secs, 0xFF80_8080));
+            c.texts
+                .push(([24.0, if campfire { 36.0 } else { 38.0 }], secs, 0xFF80_8080));
             Some(c)
         }
         "minecraft:stonecutting" => {
@@ -390,20 +511,28 @@ fn card(cx: &Ctx<'_>, index: usize, category: &str, r: &Recipe) -> Option<Card> 
                 // The result is the armour piece wearing the trim: the template's pattern in the material's colour.
                 // Base, material and result cycle together, one pair a second, as JEI's trim category shows them.
                 // 26.3 names the pattern; older data only has the template (`<pattern>_armor_trim_smithing_template`).
-                let pattern = json["pattern"].as_str().map(qualify).or_else(|| {
-                    json["template"].as_str().map(|t| qualify(t.trim_end_matches("_armor_trim_smithing_template")))
-                }).unwrap_or_default();
+                let pattern = json["pattern"]
+                    .as_str()
+                    .map(qualify)
+                    .or_else(|| {
+                        json["template"]
+                            .as_str()
+                            .map(|t| qualify(t.trim_end_matches("_armor_trim_smithing_template")))
+                    })
+                    .unwrap_or_default();
                 let n = base.len().max(addition.len());
                 if n == 0 || pattern.is_empty() {
                     return None;
                 }
-                let pairs: Vec<((ItemKey, u32), (ItemKey, u32))> = (0..n).map(|i| (base[i % base.len().max(1)], addition[i % addition.len().max(1)])).collect();
+                let pairs: Vec<((ItemKey, u32), (ItemKey, u32))> = (0..n)
+                    .map(|i| (base[i % base.len().max(1)], addition[i % addition.len().max(1)]))
+                    .collect();
                 c.slot([19.0, 1.0], Role::Input, pairs.iter().map(|p| p.0).collect());
                 c.slot([37.0, 1.0], Role::Input, pairs.iter().map(|p| p.1).collect());
                 let out = c.slot([91.0, 1.0], Role::Output, pairs.iter().map(|p| (p.0.0, 1)).collect());
                 out.components = pairs
                     .iter()
-                    .map(|(_, (material, _))| trim_json(&pattern, &trim_material(material.id(cx.host).unwrap_or_default())))
+                    .map(|(_, (material, _))| trim_json(&pattern, &trim_material(&material.id(cx.host))))
                     .collect();
             } else {
                 c.slot([19.0, 1.0], Role::Input, base);
@@ -419,7 +548,11 @@ fn card(cx: &Ctx<'_>, index: usize, category: &str, r: &Recipe) -> Option<Card> 
 
 /// An id with its namespace (`bolt` is `minecraft:bolt`).
 fn qualify(id: &str) -> String {
-    if id.contains(':') { id.to_owned() } else { format!("minecraft:{id}") }
+    if id.contains(':') {
+        id.to_owned()
+    } else {
+        format!("minecraft:{id}")
+    }
 }
 
 /// The trim material an addition item gives (`provides_trim_material`): vanilla's materials are named after their
@@ -428,7 +561,10 @@ fn trim_material(item: &str) -> String {
     let (ns, path) = item.split_once(':').unwrap_or(("minecraft", item));
     let name = match path {
         "lapis_lazuli" => "lapis",
-        p => p.trim_end_matches("_ingot").trim_end_matches("_shard").trim_end_matches("_brick"),
+        p => p
+            .trim_end_matches("_ingot")
+            .trim_end_matches("_shard")
+            .trim_end_matches("_brick"),
     };
     format!("{ns}:{name}")
 }
@@ -449,7 +585,10 @@ mod trim_tests {
         assert_eq!(trim_material("minecraft:amethyst_shard"), "minecraft:amethyst");
         assert_eq!(trim_material("minecraft:resin_brick"), "minecraft:resin");
         assert_eq!(trim_material("minecraft:diamond"), "minecraft:diamond");
-        assert_eq!(trim_json("minecraft:bolt", "minecraft:iron"), r#"{"minecraft:trim":{"material":"minecraft:iron","pattern":"minecraft:bolt"}}"#);
+        assert_eq!(
+            trim_json("minecraft:bolt", "minecraft:iron"),
+            r#"{"minecraft:trim":{"material":"minecraft:iron","pattern":"minecraft:bolt"}}"#
+        );
     }
 
     /// A crafting result's components (AE2's facade recipes) as its output slot's.
@@ -461,9 +600,18 @@ mod trim_tests {
         .unwrap();
         let c = result_components(&json).unwrap();
         assert_eq!(c, r#"{"minecraft:custom_data":{"item":"minecraft:acacia_log"}}"#);
-        assert_eq!(crate::api::component_value(&c, "minecraft:custom_data").as_deref(), Some(r#"{"item":"minecraft:acacia_log"}"#));
-        assert_eq!(result_components(&mod_api::serde_json::from_str(r#"{"result":{"id":"a:b"}}"#).unwrap()), None);
-        assert_eq!(result_components(&mod_api::serde_json::from_str(r#"{"result":{"id":"a:b","components":{}}}"#).unwrap()), None);
+        assert_eq!(
+            crate::api::component_value(&c, "minecraft:custom_data").as_deref(),
+            Some(r#"{"item":"minecraft:acacia_log"}"#)
+        );
+        assert_eq!(
+            result_components(&mod_api::serde_json::from_str(r#"{"result":{"id":"a:b"}}"#).unwrap()),
+            None
+        );
+        assert_eq!(
+            result_components(&mod_api::serde_json::from_str(r#"{"result":{"id":"a:b","components":{}}}"#).unwrap()),
+            None
+        );
     }
 }
 

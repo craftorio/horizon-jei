@@ -72,7 +72,7 @@ pub struct RecipeDef {
     pub sprites: Vec<(String, [f32; 4], [f32; 2])>,
     /// Fluids drawn bare (no frame, no grey fill: the background has its own), each with an optional sprite part
     /// drawn over it (a tank's gauge): (index into `fluids`, overlay).
-    pub bare_fluids: Vec<(usize, Option<(String, [f32; 4])>)>,
+    pub bare_fluids: Vec<(usize, Option<SpritePart>)>,
     /// Items drawn as plain icons, not slots (a station block under a cast): (item id, [x, y]).
     pub icons: Vec<(String, [f32; 2])>,
     /// Sprite parts revealed left to right over a period in ms, again and again (JEI's animated arrow):
@@ -157,7 +157,11 @@ impl Animation {
         } else {
             self.start
         };
-        let max = if matches!(start, AnimStart::Top | AnimStart::Bottom) { h } else { w };
+        let max = if matches!(start, AnimStart::Top | AnimStart::Bottom) {
+            h
+        } else {
+            w
+        };
         if max <= 0 {
             return None;
         }
@@ -188,12 +192,25 @@ mod animation_tests {
     use super::*;
 
     fn anim(start: AnimStart, inverted: bool) -> Animation {
-        Animation { sprite: "s".into(), uv: [10.0, 20.0, 14.0, 14.0], at: [0.0, 0.0], ticks_per_cycle: 300, start, inverted }
+        Animation {
+            sprite: "s".into(),
+            uv: [10.0, 20.0, 14.0, 14.0],
+            at: [0.0, 0.0],
+            ticks_per_cycle: 300,
+            start,
+            inverted,
+        }
     }
 
     #[test]
     fn a_cycling_line_steps_every_period_and_wraps() {
-        let d = RecipeDef::new("x", [10.0, 10.0]).cycle_text(33.0, 30.0, Align::Center, 2500, &[("a", 1, false), ("b", 2, true)]);
+        let d = RecipeDef::new("x", [10.0, 10.0]).cycle_text(
+            33.0,
+            30.0,
+            Align::Center,
+            2500,
+            &[("a", 1, false), ("b", 2, true)],
+        );
         let ct = &d.cycle_texts[0];
         assert_eq!(ct.current(0).map(|t| t.0.as_str()), Some("a"));
         assert_eq!(ct.current(2499).map(|t| t.0.as_str()), Some("a"));
@@ -234,10 +251,35 @@ mod animation_tests {
 
 impl RecipeDef {
     pub fn new(id: &str, size: [f32; 2]) -> Self {
-        Self { id: id.to_owned(), size, slots: Vec::new(), fluids: Vec::new(), texts: Vec::new(), arrow: None, shapeless: false, background: None, hovers: Vec::new(), sprites: Vec::new(), bare_fluids: Vec::new(), icons: Vec::new(), animated: Vec::new(), animations: Vec::new(), centered: Vec::new(), frameless: false, sprites_under: Vec::new(), cycle_texts: Vec::new() }
+        Self {
+            id: id.to_owned(),
+            size,
+            slots: Vec::new(),
+            fluids: Vec::new(),
+            texts: Vec::new(),
+            arrow: None,
+            shapeless: false,
+            background: None,
+            hovers: Vec::new(),
+            sprites: Vec::new(),
+            bare_fluids: Vec::new(),
+            icons: Vec::new(),
+            animated: Vec::new(),
+            animations: Vec::new(),
+            centered: Vec::new(),
+            frameless: false,
+            sprites_under: Vec::new(),
+            cycle_texts: Vec::new(),
+        }
     }
     fn slot(mut self, x: f32, y: f32, role: SlotRole, items: &[(&str, u32)]) -> Self {
-        self.slots.push(SlotDef { x, y, role, items: items.iter().map(|(i, n)| ((*i).to_owned(), *n)).collect(), chance: None });
+        self.slots.push(SlotDef {
+            x,
+            y,
+            role,
+            items: items.iter().map(|(i, n)| ((*i).to_owned(), *n)).collect(),
+            chance: None,
+        });
         self
     }
     pub fn input(self, x: f32, y: f32, items: &[(&str, u32)]) -> Self {
@@ -257,7 +299,13 @@ impl RecipeDef {
         self
     }
     pub fn fluid(mut self, rect: [f32; 4], role: SlotRole, fluid: &str, amount: u32, capacity: u32) -> Self {
-        self.fluids.push(FluidDef { rect, role, fluid: fluid.to_owned(), amount, capacity: capacity.max(1) });
+        self.fluids.push(FluidDef {
+            rect,
+            role,
+            fluid: fluid.to_owned(),
+            amount,
+            capacity: capacity.max(1),
+        });
         self
     }
     pub fn text(mut self, x: f32, y: f32, text: &str) -> Self {
@@ -294,7 +342,8 @@ impl RecipeDef {
     }
     /// A tooltip over `rect` ([x, y, w, h]): its lines are translation keys or text.
     pub fn hover(mut self, rect: [f32; 4], lines: &[&str]) -> Self {
-        self.hovers.push((rect, lines.iter().map(|l| (*l).to_owned()).collect()));
+        self.hovers
+            .push((rect, lines.iter().map(|l| (*l).to_owned()).collect()));
         self
     }
     /// GUI sprite `sprite`'s part `uv` ([u, v, w, h] in its pixels) drawn at its own size at (x, y), over the
@@ -311,7 +360,8 @@ impl RecipeDef {
     /// `overlay` ([u, v, w, h], stretched over the fluid's rect) on top: a tank's gauge (added 2026-11-14).
     pub fn fluid_bare(mut self, overlay: Option<(&str, [f32; 4])>) -> Self {
         if !self.fluids.is_empty() {
-            self.bare_fluids.push((self.fluids.len() - 1, overlay.map(|(s, uv)| (s.to_owned(), uv))));
+            self.bare_fluids
+                .push((self.fluids.len() - 1, overlay.map(|(s, uv)| (s.to_owned(), uv))));
         }
         self
     }
@@ -336,12 +386,34 @@ impl RecipeDef {
     /// the line's left edge, centre or right edge.
     pub fn cycle_text(mut self, x: f32, y: f32, align: Align, period_ms: u32, texts: &[(&str, u32, bool)]) -> Self {
         let texts = texts.iter().map(|(t, c, s)| ((*t).to_owned(), *c, *s)).collect();
-        self.cycle_texts.push(CycleText { at: [x, y], align, period_ms: period_ms.max(1), texts });
+        self.cycle_texts.push(CycleText {
+            at: [x, y],
+            align,
+            period_ms: period_ms.max(1),
+            texts,
+        });
         self
     }
 
-    pub fn animated_dir(mut self, sprite: &str, uv: [f32; 4], x: f32, y: f32, ticks_per_cycle: u32, start: AnimStart, inverted: bool) -> Self {
-        self.animations.push(Animation { sprite: sprite.to_owned(), uv, at: [x, y], ticks_per_cycle: ticks_per_cycle.max(1), start, inverted });
+    #[allow(clippy::too_many_arguments)] // public API of other mods' categories; kept as upstream has it
+    pub fn animated_dir(
+        mut self,
+        sprite: &str,
+        uv: [f32; 4],
+        x: f32,
+        y: f32,
+        ticks_per_cycle: u32,
+        start: AnimStart,
+        inverted: bool,
+    ) -> Self {
+        self.animations.push(Animation {
+            sprite: sprite.to_owned(),
+            uv,
+            at: [x, y],
+            ticks_per_cycle: ticks_per_cycle.max(1),
+            start,
+            inverted,
+        });
         self
     }
     /// As `sprite`, but drawn under the slots (a slot frame of the mod's own; added 2026-11-14).
@@ -372,7 +444,12 @@ pub struct CategoryDef {
 
 impl CategoryDef {
     pub fn new(id: &str, title: &str, icon: &str) -> Self {
-        Self { id: id.to_owned(), title: title.to_owned(), icon: icon.to_owned(), catalysts: vec![icon.to_owned()] }
+        Self {
+            id: id.to_owned(),
+            title: title.to_owned(),
+            icon: icon.to_owned(),
+            catalysts: vec![icon.to_owned()],
+        }
     }
     pub fn catalyst(mut self, item: &str) -> Self {
         if !self.catalysts.iter().any(|c| c == item) {
@@ -495,7 +572,8 @@ pub struct TransferCell {
 
 /// A mod's dry run of "+" for a recipe of `category` into its open menu `menu`: the client's own reading of what the
 /// click would do (AE2: what the terminal's network and the inventory hold or can craft). None: plain "+".
-pub type TransferStateFn = fn(&dyn ClientHost, menu: &str, category: &str, cells: &[TransferCell]) -> Option<TransferState>;
+pub type TransferStateFn =
+    fn(&dyn ClientHost, menu: &str, category: &str, cells: &[TransferCell]) -> Option<TransferState>;
 
 /// JEI's dry run for a mod menu's "+" (0.5.5): while a screen of mod menu type `menu` is open, `state` is asked each
 /// frame for every card "+" shows on (`register_transfer`), and its answer marks the cells, sets the tooltip and
@@ -529,7 +607,11 @@ pub struct ExtraStack {
 
 impl ExtraStack {
     pub fn new(item: &str, components: &str) -> Self {
-        Self { item: item.to_owned(), components: components.to_owned(), name: String::new() }
+        Self {
+            item: item.to_owned(),
+            components: components.to_owned(),
+            name: String::new(),
+        }
     }
     /// Text the search box matches as this stack's name.
     pub fn name(mut self, name: &str) -> Self {
@@ -568,19 +650,34 @@ pub type ScreenTransferFn = fn(&mut dyn ClientHost, &str, bool);
 /// A second call for the same screen and category replaces the first.
 pub fn register_screen_transfer(screen: &str, category: &str, open: ScreenOpenFn, transfer: ScreenTransferFn) {
     with(|r| {
-        r.screen_transfers.retain(|(s, c, _, _)| !(s == screen && c == category));
-        r.screen_transfers.push((screen.to_owned(), category.to_owned(), open, transfer));
+        r.screen_transfers
+            .retain(|(s, c, _, _)| !(s == screen && c == category));
+        r.screen_transfers
+            .push((screen.to_owned(), category.to_owned(), open, transfer));
     });
 }
 
 /// The screen transfers that apply on mod screen `screen` now: (category, the mod's "+").
 pub(crate) fn screen_transfers(host: &dyn ClientHost, screen: &str) -> Vec<(String, ScreenTransferFn)> {
     let list: Vec<(String, ScreenOpenFn, ScreenTransferFn)> = with(|r| {
-        r.screen_transfers.iter().filter(|(s, _, _, _)| s == screen).map(|(_, c, o, t)| (c.clone(), *o, *t)).collect()
+        r.screen_transfers
+            .iter()
+            .filter(|(s, _, _, _)| s == screen)
+            .map(|(_, c, o, t)| (c.clone(), *o, *t))
+            .collect()
     });
     // Asked outside the registry's lock: the mod's function may call back into this API.
-    list.into_iter().filter(|(_, open, _)| open(host)).map(|(c, _, t)| (c, t)).collect()
+    list.into_iter()
+        .filter(|(_, open, _)| open(host))
+        .map(|(c, _, t)| (c, t))
+        .collect()
 }
+
+/// A sprite and its part: (sprite, [u, v, w, h]).
+pub type SpritePart = (String, [f32; 4]);
+
+/// Extra stacks after an anchor item (None: at the end): (anchor, [(item, components)]).
+pub(crate) type ExtraGroup<K> = (Option<K>, Vec<(K, String)>);
 
 /// The "+" for `category` among the screen transfers in force (`screen_transfers`), if any.
 pub(crate) fn screen_transfer_for<F: Copy>(active: &[(String, F)], category: &str) -> Option<F> {
@@ -589,7 +686,10 @@ pub(crate) fn screen_transfer_for<F: Copy>(active: &[(String, F)], category: &st
 
 /// The extra stacks placed into the list (pure): each group goes right after the last entry of its anchor item, in
 /// registration order, or at the end when the anchor isn't listed; a stack already in the list is left out.
-pub(crate) fn place_extras<K: Copy + PartialEq>(mut items: Vec<(K, String)>, groups: Vec<(Option<K>, Vec<(K, String)>)>) -> Vec<(K, String)> {
+pub(crate) fn place_extras<K: Copy + PartialEq>(
+    mut items: Vec<(K, String)>,
+    groups: Vec<ExtraGroup<K>>,
+) -> Vec<(K, String)> {
     for (anchor, stacks) in groups {
         let mut fresh: Vec<(K, String)> = Vec::new();
         for s in stacks {
@@ -597,7 +697,9 @@ pub(crate) fn place_extras<K: Copy + PartialEq>(mut items: Vec<(K, String)>, gro
                 fresh.push(s);
             }
         }
-        let at = anchor.and_then(|a| items.iter().rposition(|(k, _)| *k == a)).map_or(items.len(), |i| i + 1);
+        let at = anchor
+            .and_then(|a| items.iter().rposition(|(k, _)| *k == a))
+            .map_or(items.len(), |i| i + 1);
         items.splice(at..at, fresh);
     }
     items
@@ -765,6 +867,7 @@ pub(crate) fn snbt_json(text: &str) -> Option<String> {
 /// Components' JSON (`{"minecraft:custom_data":{"item":"minecraft:stone"}}`) in the item syntax the game's panel
 /// reads (`[minecraft:custom_data={item:"minecraft:stone"}]`, as `/give` writes them); text already in that syntax,
 /// or not JSON, is kept. The panel (`panel_items`) reads only this syntax: JSON drew every subtype as its plain item.
+#[cfg(test)] // Sunrise's panel read this syntax; JEI draws its own list now.
 pub(crate) fn panel_components(json: &str) -> String {
     use mod_api::serde_json::Value;
     fn snbt(v: &Value, out: &mut String) {
@@ -818,7 +921,9 @@ pub(crate) fn panel_components(json: &str) -> String {
     if t.is_empty() || t.starts_with('[') {
         return t.to_owned();
     }
-    let Ok(Value::Object(o)) = mod_api::serde_json::from_str::<Value>(t) else { return t.to_owned() };
+    let Ok(Value::Object(o)) = mod_api::serde_json::from_str::<Value>(t) else {
+        return t.to_owned();
+    };
     let mut out = String::from("[");
     for (i, (k, v)) in o.iter().enumerate() {
         if i > 0 {
@@ -837,8 +942,8 @@ pub(crate) fn stack_with(item: mod_api::ItemKey, count: u32, json: &str) -> Opti
     // Nested: the launcher makes every crate-level fn an injection point, and its generated file names a
     // signature's types by their crate path, which a mod's `serde_json` (reached through `mod_api`) has none of.
     fn to_tag(v: &mod_api::serde_json::Value) -> mod_api::Tag {
-        use mod_api::serde_json::Value;
         use mod_api::Tag;
+        use mod_api::serde_json::Value;
         match v {
             Value::Null => Tag::String("".into()),
             Value::Bool(b) => Tag::Byte(i8::from(*b)),
@@ -865,7 +970,10 @@ pub(crate) fn stack_with(item: mod_api::ItemKey, count: u32, json: &str) -> Opti
 /// JEI's Information page for items: lines are translation keys or text.
 pub fn add_info(items: &[&str], lines: &[&str]) {
     with(|r| {
-        r.info.push((items.iter().map(|s| (*s).to_owned()).collect(), lines.iter().map(|s| (*s).to_owned()).collect()));
+        r.info.push((
+            items.iter().map(|s| (*s).to_owned()).collect(),
+            lines.iter().map(|s| (*s).to_owned()).collect(),
+        ));
         r.version += 1;
     });
 }
@@ -921,17 +1029,51 @@ mod tests {
     fn extras_follow_their_anchor() {
         let items = vec![e(1, ""), e(2, ""), e(3, "{a}"), e(3, "{b}"), e(4, "")];
         let placed = place_extras(items.clone(), vec![(Some(2), vec![e(9, "{x}"), e(9, "{y}")])]);
-        assert_eq!(placed, vec![e(1, ""), e(2, ""), e(9, "{x}"), e(9, "{y}"), e(3, "{a}"), e(3, "{b}"), e(4, "")]);
+        assert_eq!(
+            placed,
+            vec![
+                e(1, ""),
+                e(2, ""),
+                e(9, "{x}"),
+                e(9, "{y}"),
+                e(3, "{a}"),
+                e(3, "{b}"),
+                e(4, "")
+            ]
+        );
         // After the last of an item's entries (potions, books).
         let placed = place_extras(items.clone(), vec![(Some(3), vec![e(9, "{x}")])]);
         assert_eq!(placed[4], e(9, "{x}"));
         assert_eq!(placed[5], e(4, ""));
         // An anchor not in the list, or none: at the end.
-        assert_eq!(place_extras(items.clone(), vec![(Some(7), vec![e(9, "{x}")])]).last(), Some(&e(9, "{x}")));
-        assert_eq!(place_extras(items.clone(), vec![(None, vec![e(9, "{x}")])]).last(), Some(&e(9, "{x}")));
+        assert_eq!(
+            place_extras(items.clone(), vec![(Some(7), vec![e(9, "{x}")])]).last(),
+            Some(&e(9, "{x}"))
+        );
+        assert_eq!(
+            place_extras(items.clone(), vec![(None, vec![e(9, "{x}")])]).last(),
+            Some(&e(9, "{x}"))
+        );
         // Duplicates of the list and of each other are dropped; two groups keep registration order.
-        let placed = place_extras(items, vec![(Some(1), vec![e(3, "{a}"), e(8, ""), e(8, "")]), (Some(1), vec![e(7, "")])]);
-        assert_eq!(placed, vec![e(1, ""), e(7, ""), e(8, ""), e(2, ""), e(3, "{a}"), e(3, "{b}"), e(4, "")]);
+        let placed = place_extras(
+            items,
+            vec![
+                (Some(1), vec![e(3, "{a}"), e(8, ""), e(8, "")]),
+                (Some(1), vec![e(7, "")]),
+            ],
+        );
+        assert_eq!(
+            placed,
+            vec![
+                e(1, ""),
+                e(7, ""),
+                e(8, ""),
+                e(2, ""),
+                e(3, "{a}"),
+                e(3, "{b}"),
+                e(4, "")
+            ]
+        );
     }
 
     #[test]
@@ -945,22 +1087,32 @@ mod tests {
     #[test]
     fn extra_stack_builder() {
         let s = ExtraStack::new("ae2:facade", "{}").name("Cable Facade - Stone");
-        assert_eq!((s.item.as_str(), s.components.as_str(), s.name.as_str()), ("ae2:facade", "{}", "Cable Facade - Stone"));
+        assert_eq!(
+            (s.item.as_str(), s.components.as_str(), s.name.as_str()),
+            ("ae2:facade", "{}", "Cable Facade - Stone")
+        );
     }
 
     /// A facade in an inventory slot (vanilla's item syntax) and on a recipe card (JSON) give the same value.
     #[test]
     fn slot_syntax_compounds_compare_with_json() {
-        let card = r#"{"minecraft:custom_data":{"item":"minecraft:stone"},"minecraft:item_model":"ae2:hz_facade_stone"}"#;
+        let card =
+            r#"{"minecraft:custom_data":{"item":"minecraft:stone"},"minecraft:item_model":"ae2:hz_facade_stone"}"#;
         let slot = r#"[minecraft:custom_data={item:"minecraft:stone"},minecraft:item_model="ae2:hz_facade_stone"]"#;
         let a = component_value(card, "minecraft:custom_data");
         assert_eq!(a.as_deref(), Some(r#"{"item":"minecraft:stone"}"#));
         assert_eq!(component_value(slot, "minecraft:custom_data"), a);
-        assert_eq!(snbt_json(r"{n:1b,s:'a\'b',l:[1,2L]}").as_deref(), Some(r#"{"l":[1,2],"n":1,"s":"a'b"}"#));
+        assert_eq!(
+            snbt_json(r"{n:1b,s:'a\'b',l:[1,2L]}").as_deref(),
+            Some(r#"{"l":[1,2],"n":1,"s":"a'b"}"#)
+        );
         assert_eq!(snbt_json("plain"), None);
         // The panel's syntax, and back: the same value JEI compares.
         let panel = panel_components(card);
-        assert_eq!(panel, r#"[minecraft:custom_data={item:"minecraft:stone"},minecraft:item_model="ae2:hz_facade_stone"]"#);
+        assert_eq!(
+            panel,
+            r#"[minecraft:custom_data={item:"minecraft:stone"},minecraft:item_model="ae2:hz_facade_stone"]"#
+        );
         assert_eq!(component_value(&panel, "minecraft:custom_data"), a);
         assert_eq!(
             panel_components(r#"{"minecraft:stored_enchantments":{"minecraft:sharpness":5}}"#),

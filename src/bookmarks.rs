@@ -16,7 +16,7 @@ pub(crate) fn load(jei: &mut Jei, host: &dyn Host) {
         return;
     }
     jei.bookmarks_loaded = true;
-    if let Ok(bytes) = std::fs::read(host.config_dir().join(FILE)) {
+    if let Some(bytes) = crate::files::read(host, FILE) {
         // `<item id>` a line, or `<item id>\t<recipe id>` for a recipe bookmark.
         let (items, recipes): (Vec<ItemKey>, Vec<String>) = String::from_utf8_lossy(&bytes)
             .lines()
@@ -36,12 +36,11 @@ pub(crate) fn save(jei: &Jei, host: &dyn Host) {
         .iter()
         .enumerate()
         .map(|(i, k)| match jei.bookmark_recipes.get(i).filter(|r| !r.is_empty()) {
-            Some(r) => format!("{}\t{r}\n", k.id(host).unwrap_or_default()),
-            None => format!("{}\n", k.id(host).unwrap_or_default()),
+            Some(r) => format!("{}\t{r}\n", k.id(host)),
+            None => format!("{}\n", k.id(host)),
         })
         .collect();
-    let path = host.config_dir().join(FILE);
-    if let Err(e) = path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&path, text.as_bytes())) {
+    if let Err(e) = crate::files::write(host, FILE, text.as_bytes()) {
         eprintln!("[jei] bookmarks not saved: {e:?}");
     }
 }
@@ -53,7 +52,13 @@ pub(crate) fn rect(jei: &Jei, screen: [f32; 4], areas: &[[f32; 4]]) -> Option<[f
     let mut r = rect_at(jei, screen)?;
     let own = jei.bar_rect;
     for _ in 0..8 {
-        let Some(a) = areas.iter().filter(|a| Some(**a) != own).find(|a| crate::extra_areas::overlaps(r, **a)) else { break };
+        let Some(a) = areas
+            .iter()
+            .filter(|a| Some(**a) != own)
+            .find(|a| crate::extra_areas::overlaps(r, **a))
+        else {
+            break;
+        };
         let x = (a[0] - r[2] - 2.0).floor();
         if x < 2.0 {
             break;
@@ -107,8 +112,12 @@ pub(crate) fn draw(jei: &mut Jei, _host: &dyn ClientHost, draw: &mut dyn DrawCon
 
 /// A press on the bar: true when it took it.
 pub(crate) fn press(jei: &mut Jei, at: [f32; 2], button: i32, shift: bool) -> bool {
-    let Some(Target::Bookmark(i)) = jei.target_at(at) else { return false };
-    let Some(focus) = jei.bookmark_focus(i) else { return false };
+    let Some(Target::Bookmark(i)) = jei.target_at(at) else {
+        return false;
+    };
+    let Some(focus) = jei.bookmark_focus(i) else {
+        return false;
+    };
     if shift || button == 2 {
         jei.remove_bookmark(i);
         jei.actions.push(crate::state::Action::SaveBookmarks);

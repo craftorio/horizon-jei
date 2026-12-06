@@ -25,7 +25,6 @@ pub(crate) enum Action {
     /// Ask the server what "+" would do for these display ids.
     /// (the card's display number, its recipe id): the server's dry run is asked by recipe id.
     Check(Vec<(i32, String)>),
-    Give(ItemKey, u32),
     SaveBookmarks,
 }
 
@@ -103,8 +102,6 @@ pub(crate) enum Target {
     /// recipe's id, and the mod's own "+" when a mod screen offers it (`api::register_screen_transfer`).
     Plus(Option<i32>, String, Option<crate::api::ScreenTransferFn>),
     Bookmark(usize),
-    Close,
-    Back,
     Title,
     /// The item list's page buttons and search box (`list`).
     ListPrev,
@@ -150,8 +147,6 @@ pub(crate) struct Jei {
     pub cards: Vec<Card>,
     /// (providers' version, recipes received) the index was made from.
     pub built: Option<(u64, u64)>,
-    /// Whether the panel's items came from the creative tabs; until they do, each check looks for the tabs again.
-    pub from_tabs: bool,
     pub received: u64,
     pub window: Option<Window>,
     pub history: Vec<Window>,
@@ -207,8 +202,6 @@ pub(crate) struct Jei {
     /// cheap key changes.
     pub index_checked: u64,
     pub index_quick: Option<(u64, u64, u64)>,
-    /// The creative tabs the index was last built from: (category tabs, their display items).
-    pub tabs_key: Option<(usize, usize)>,
     /// A press on a list item, waiting for its release (`list::release`): (the item, button, Shift).
     pub list_press: Option<(Target, i32, bool)>,
     /// A container screen wanted the list before the server's recipes arrived: the index is made anyway.
@@ -219,15 +212,12 @@ pub(crate) struct Jei {
     pub hidden: Vec<(ItemKey, Option<String>)>,
     pub hidden_loaded: bool,
     pub edit_mode: bool,
-    /// The options (`options`): cheat mode, the bookmark bar hidden, the panel open, the file read.
-    pub cheat_mode: bool,
+    /// The options (`options`): edit mode, the bookmark bar hidden, the panel open, the file read.
     pub hide_bookmarks: bool,
     /// The item list hidden (Ctrl+O, or the options).
     pub hide_list: bool,
     pub options_open: bool,
     pub options_loaded: bool,
-    /// Each item's creative tabs, by their names in lower case, for `%` searches.
-    pub item_tabs: std::collections::HashMap<ItemKey, Vec<String>>,
     /// GuideME's guide was open last frame (the list, drawn before the screen, stays off it).
     pub guide_open: bool,
 }
@@ -236,7 +226,10 @@ static JEI: Mutex<Option<Jei>> = Mutex::new(None);
 
 pub(crate) fn with<T>(f: impl FnOnce(&mut Jei) -> T) -> T {
     let mut g = JEI.lock().unwrap_or_else(|e| e.into_inner());
-    f(g.get_or_insert_with(|| Jei { show_bar: true, ..Jei::default() }))
+    f(g.get_or_insert_with(|| Jei {
+        show_bar: true,
+        ..Jei::default()
+    }))
 }
 
 pub(crate) fn inside(r: [f32; 4], at: [f32; 2]) -> bool {
@@ -254,7 +247,11 @@ impl Jei {
     }
 
     pub(crate) fn target_at(&self, at: [f32; 2]) -> Option<Target> {
-        self.targets.iter().rev().find(|(r, _)| inside(*r, at)).map(|(_, t)| t.clone())
+        self.targets
+            .iter()
+            .rev()
+            .find(|(r, _)| inside(*r, at))
+            .map(|(_, t)| t.clone())
     }
 
     /// The focus a stack gives: its item, or its item and subtype when the item has one registered and the stack
@@ -286,7 +283,7 @@ impl Jei {
                 if uses {
                     for (ci, cat) in self.categories.iter().enumerate() {
                         if cat.catalysts.contains(item) {
-                            for (i, c) in self.cards.iter().enumerate().filter(|(_, c)| c.category == ci) {
+                            for (i, _) in self.cards.iter().enumerate().filter(|(_, c)| c.category == ci) {
                                 push(ci, i);
                             }
                         }
@@ -296,7 +293,13 @@ impl Jei {
                 if uses {
                     for (ci, cat) in self.categories.iter().enumerate() {
                         if cat.catalysts.contains(item) {
-                            seen.extend(self.cards.iter().enumerate().filter(|(_, c)| c.category == ci).map(|(i, _)| i));
+                            seen.extend(
+                                self.cards
+                                    .iter()
+                                    .enumerate()
+                                    .filter(|(_, c)| c.category == ci)
+                                    .map(|(i, _)| i),
+                            );
                         }
                     }
                 }
@@ -312,7 +315,7 @@ impl Jei {
                 if uses {
                     for (ci, cat) in self.categories.iter().enumerate() {
                         if cat.catalysts.contains(item) {
-                            for (i, c) in self.cards.iter().enumerate().filter(|(_, c)| c.category == ci) {
+                            for (i, _) in self.cards.iter().enumerate().filter(|(_, c)| c.category == ci) {
                                 push(ci, i);
                             }
                         }
@@ -327,13 +330,22 @@ impl Jei {
             }
             Focus::Fluid(fluid) => {
                 for (i, c) in self.cards.iter().enumerate() {
-                    if if uses { c.uses_fluid(fluid) } else { c.makes_fluid(fluid) } {
+                    if if uses {
+                        c.uses_fluid(fluid)
+                    } else {
+                        c.makes_fluid(fluid)
+                    } {
                         push(c.category, i);
                     }
                 }
             }
             Focus::Recipe(id) => {
-                for (i, c) in self.cards.iter().enumerate().filter(|(_, c)| !id.is_empty() && c.recipe == *id) {
+                for (i, c) in self
+                    .cards
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, c)| !id.is_empty() && c.recipe == *id)
+                {
                     push(c.category, i);
                 }
             }
@@ -345,12 +357,21 @@ impl Jei {
             _ => true,
         };
         tabs.sort_by_key(|(c, _)| (station(*c), *c));
-        (!tabs.is_empty()).then_some(Window { focus, uses, tabs, tab: 0, page: 0, hold: None }) // jeiA: hold
+        (!tabs.is_empty()).then_some(Window {
+            focus,
+            uses,
+            tabs,
+            tab: 0,
+            page: 0,
+            hold: None,
+        }) // jeiA: hold
     }
 
     /// Opens the window on a focus; the one open now goes on the history (Backspace).
     pub(crate) fn open(&mut self, focus: Focus, uses: bool) -> bool {
-        let Some(w) = self.window_for(focus, uses) else { return false };
+        let Some(w) = self.window_for(focus, uses) else {
+            return false;
+        };
         if let Some(old) = self.window.take() {
             self.history.push(old);
             if self.history.len() > 64 {
@@ -377,7 +398,10 @@ impl Jei {
             let mut n = j.window_for(focus, w.uses)?;
             // The held recipe stays held: its card found again by recipe id. // jeiA
             n.hold = w.hold.as_ref().and_then(|h| {
-                let card = j.cards.iter().position(|c| !h.recipe.is_empty() && c.recipe == h.recipe)?;
+                let card = j
+                    .cards
+                    .iter()
+                    .position(|c| !h.recipe.is_empty() && c.recipe == h.recipe)?;
                 Some(Hold { card, ..h.clone() })
             });
             let tab_id = w.tabs.get(w.tab).and_then(|(c, _)| old.get(*c)).map(|c| c.id.as_str());
@@ -395,7 +419,13 @@ impl Jei {
     /// Asks for a show (`/jei show`, a mod's `api::show`): it opens now, or waits for the index to be made again
     /// (`try_show`). // jeiA
     pub(crate) fn ask_show(&mut self, item: String, components: String, uses: bool, now: u64) -> Option<String> {
-        self.pending_show = Some(PendingShow { item, components, uses, since: now, built: None });
+        self.pending_show = Some(PendingShow {
+            item,
+            components,
+            uses,
+            since: now,
+            built: None,
+        });
         self.try_show(now)
     }
 
@@ -470,7 +500,12 @@ impl Jei {
     /// recipe id (a generated card: fuel, composting) or no output.
     pub(crate) fn recipe_bookmark_of(&self, card: usize) -> Option<(ItemKey, String)> {
         let c = self.cards.get(card).filter(|c| !c.recipe.is_empty())?;
-        let out = c.slots.iter().find(|s| s.role == crate::view::Role::Output).and_then(|s| s.stacks.first())?.0;
+        let out = c
+            .slots
+            .iter()
+            .find(|s| s.role == crate::view::Role::Output)
+            .and_then(|s| s.stacks.first())?
+            .0;
         Some((out, c.recipe.clone()))
     }
 }
@@ -486,7 +521,12 @@ mod show_tests {
     }
 
     fn cat(id: &str) -> Category {
-        Category { id: id.to_owned(), title: id.to_owned(), icon: None, catalysts: Vec::new() }
+        Category {
+            id: id.to_owned(),
+            title: id.to_owned(),
+            icon: None,
+            catalysts: Vec::new(),
+        }
     }
 
     /// AE2's inscriber card for the logic processor: printed silicon, redstone and the printed circuit in, the
@@ -529,7 +569,10 @@ mod show_tests {
     #[test]
     fn show_waits_for_the_index() {
         let mut j = jei();
-        assert_eq!(j.ask_show("ae2:logic_processor".into(), String::new(), false, 1_000), None);
+        assert_eq!(
+            j.ask_show("ae2:logic_processor".into(), String::new(), false, 1_000),
+            None
+        );
         assert!(j.window.is_none());
         assert!(j.pending_show.is_some());
         // The same index: not tried again.
@@ -544,10 +587,16 @@ mod show_tests {
 
         let mut j = jei();
         assert_eq!(j.ask_show("ae2:logic_processor".into(), String::new(), false, 0), None);
-        assert_eq!(j.try_show(SHOW_WAIT), Some("[jei] No recipes for ae2:logic_processor".to_owned()));
+        assert_eq!(
+            j.try_show(SHOW_WAIT),
+            Some("[jei] No recipes for ae2:logic_processor".to_owned())
+        );
         assert!(j.pending_show.is_none());
         assert_eq!(j.ask_show("ae2:nothing".into(), String::new(), false, 0), None);
-        assert_eq!(j.try_show(SHOW_WAIT + 1), Some("[jei] Unknown item ae2:nothing".to_owned()));
+        assert_eq!(
+            j.try_show(SHOW_WAIT + 1),
+            Some("[jei] Unknown item ae2:nothing".to_owned())
+        );
     }
 
     /// Making the index again keeps the open window on its category and page, its cards found again.
@@ -558,17 +607,31 @@ mod show_tests {
         assert!(j.open(Focus::Item(k(20)), false));
         j.window.as_mut().unwrap().page = 1;
         // The sources arrive: a category is added before the inscriber's and the cards move.
-        let old = std::mem::replace(&mut j.categories, vec![cat("minecraft:crafting"), cat("jei:world_gen"), cat("ae2:inscriber")]);
+        let old = std::mem::replace(
+            &mut j.categories,
+            vec![cat("minecraft:crafting"), cat("jei:world_gen"), cat("ae2:inscriber")],
+        );
         j.cards = vec![Card::new(1, [10.0, 10.0], "x"), inscriber(2), inscriber(2)];
         j.reopen_after_rebuild(&old);
         let w = j.window.clone().expect("still open");
         assert_eq!(w.tabs, vec![(2, vec![1, 2])]);
         // A held recipe stays held on its card's new index.
-        j.window.as_mut().unwrap().hold = Some(Hold { card: 1, recipe: "ae2:inscriber/logic_processor".into(), since: 5, picks: Vec::new() });
+        j.window.as_mut().unwrap().hold = Some(Hold {
+            card: 1,
+            recipe: "ae2:inscriber/logic_processor".into(),
+            since: 5,
+            picks: Vec::new(),
+        });
         let old2 = j.categories.clone();
         j.cards.insert(0, Card::new(1, [10.0, 10.0], "y"));
         j.reopen_after_rebuild(&old2);
-        assert_eq!(j.window.as_ref().and_then(|w| w.hold.as_ref()).map(|h| (h.card, h.since)), Some((2, 5)));
+        assert_eq!(
+            j.window
+                .as_ref()
+                .and_then(|w| w.hold.as_ref())
+                .map(|h| (h.card, h.since)),
+            Some((2, 5))
+        );
         assert_eq!((w.tab, w.page), (0, 1));
         // A focus that finds nothing in the new index closes.
         let old = std::mem::replace(&mut j.categories, vec![cat("minecraft:crafting")]);

@@ -69,7 +69,13 @@ impl Reader<'_> {
     }
     /// Skips or reads one payload of `kind`. `list` names the list a compound is in, so a palette entry's `Name`
     /// can be told from any other `Name`.
-    fn payload(&mut self, kind: u8, depth: u32, list: Option<&str>, found: &mut dyn FnMut(Option<&str>, String)) -> Option<()> {
+    fn payload(
+        &mut self,
+        kind: u8,
+        depth: u32,
+        list: Option<&str>,
+        found: &mut dyn FnMut(Option<&str>, String),
+    ) -> Option<()> {
         if depth > 64 {
             return None;
         }
@@ -107,7 +113,12 @@ impl Reader<'_> {
         self.compound_in(depth, None, found)
     }
     /// A compound's entries; a string `Name` in a compound of the `palette` or `palettes` list is a block.
-    fn compound_in(&mut self, depth: u32, list: Option<&str>, found: &mut dyn FnMut(Option<&str>, String)) -> Option<()> {
+    fn compound_in(
+        &mut self,
+        depth: u32,
+        list: Option<&str>,
+        found: &mut dyn FnMut(Option<&str>, String),
+    ) -> Option<()> {
         loop {
             let kind = self.u8()?;
             if kind == 0 {

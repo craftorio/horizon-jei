@@ -89,17 +89,6 @@ pub(crate) struct Graph {
     pub values: Vec<f32>,
     pub bottom: i32,
     pub top: i32,
-    pub peak: i32,
-}
-
-impl Focus {
-    /// The item the focus is on, if any.
-    pub(crate) fn item(&self) -> Option<ItemKey> {
-        match self {
-            Focus::Item(k) | Focus::Sub(k, _, _) => Some(*k),
-            _ => None,
-        }
-    }
 }
 
 impl Card {
@@ -129,14 +118,26 @@ impl Card {
         }
     }
     pub(crate) fn slot(&mut self, at: [f32; 2], role: Role, stacks: Vec<(ItemKey, u32)>) -> &mut Slot {
-        self.slots.push(Slot { at, role, stacks, components: Vec::new(), cell: None, chance: None, big: false });
+        self.slots.push(Slot {
+            at,
+            role,
+            stacks,
+            components: Vec::new(),
+            cell: None,
+            chance: None,
+            big: false,
+        });
         self.slots.last_mut().expect("just pushed")
     }
     pub(crate) fn makes(&self, item: ItemKey) -> bool {
-        self.slots.iter().any(|s| s.role == Role::Output && s.stacks.iter().any(|(k, _)| *k == item))
+        self.slots
+            .iter()
+            .any(|s| s.role == Role::Output && s.stacks.iter().any(|(k, _)| *k == item))
     }
     pub(crate) fn uses(&self, item: ItemKey) -> bool {
-        self.slots.iter().any(|s| s.role != Role::Output && s.stacks.iter().any(|(k, _)| *k == item))
+        self.slots
+            .iter()
+            .any(|s| s.role != Role::Output && s.stacks.iter().any(|(k, _)| *k == item))
     }
     /// A stack of `item` whose `component` has `value` (a slot's stack without components matches any value).
     pub(crate) fn has_sub(&self, uses: bool, item: ItemKey, component: &str, value: &str) -> bool {

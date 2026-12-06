@@ -42,13 +42,24 @@ pub(crate) fn layout(screen: [f32; 4], gui: [f32; 2], areas: &[[f32; 4]]) -> Opt
     }
     let grid_w = columns as f32 * CELL;
     let x = (left + (width - grid_w) / 2.0).floor();
-    let grid = Grid { origin: [x, top], columns, rows, cell: CELL };
+    let grid = Grid {
+        origin: [x, top],
+        columns,
+        rows,
+        cell: CELL,
+    };
     // Areas grown by 2 pixels: a panel's shadow or border (the effects panel's) never touches an item.
-    let padded: Vec<[f32; 4]> = areas.iter().map(|a| [a[0] - 2.0, a[1] - 2.0, a[2] + 4.0, a[3] + 4.0]).collect();
+    let padded: Vec<[f32; 4]> = areas
+        .iter()
+        .map(|a| [a[0] - 2.0, a[1] - 2.0, a[2] + 4.0, a[3] + 4.0])
+        .collect();
     let cells = grid.open_cells(&padded);
     // The page row keeps clear of the areas too: "<" moves right past any that covers it.
     let mut prev_x = x;
-    while let Some(a) = areas.iter().find(|&&a| crate::extra_areas::overlaps([prev_x, MARGIN, 13.0, 13.0], a)) {
+    while let Some(a) = areas
+        .iter()
+        .find(|&&a| crate::extra_areas::overlaps([prev_x, MARGIN, 13.0, 13.0], a))
+    {
         prev_x = (a[0] + a[2] + 1.0).ceil();
         if prev_x > x + grid_w - 40.0 {
             prev_x = x;
@@ -68,14 +79,23 @@ pub(crate) fn layout(screen: [f32; 4], gui: [f32; 2], areas: &[[f32; 4]]) -> Opt
 
 /// The number of pages `count` items take in `per_page` cells (at least one).
 pub(crate) fn pages(count: usize, per_page: usize) -> usize {
-    if per_page == 0 { 1 } else { count.div_ceil(per_page).max(1) }
+    if per_page == 0 {
+        1
+    } else {
+        count.div_ceil(per_page).max(1)
+    }
 }
+
+/// What a page is made from: (the layout's rect and size, the areas kept clear, the page, the list's generation).
+type PageKey = (([f32; 4], [f32; 2]), Vec<[f32; 4]>, usize, u64);
+/// A shown item: its cell, where its icon goes, the item, its stack when it has components, and its target.
+type Cell = ([f32; 4], [f32; 2], ItemKey, Option<ItemStack>, Target);
 
 /// What one page of the list draws, worked out once per page, search, layout or list change (Java JEI's
 /// `IngredientListBatchRenderer`): each frame only draws it. Its key is everything it is made from.
 #[derive(Clone, Debug)]
 pub(crate) struct PageCache {
-    key: (([f32; 4], [f32; 2]), Vec<[f32; 4]>, usize, u64),
+    key: PageKey,
     layout: Layout,
     pages: usize,
     label: String,
@@ -84,14 +104,21 @@ pub(crate) struct PageCache {
     arrows_x: [f32; 2],
     /// Each shown item: its cell, where its icon goes, the item, its stack when it has components (parsed once
     /// here, not every frame), and its target.
-    cells: Vec<([f32; 4], [f32; 2], ItemKey, Option<ItemStack>, Target)>,
+    cells: Vec<Cell>,
     /// The cells of hidden items, drawn on red in edit mode (by `cells` index).
     hidden: Vec<usize>,
 }
 
 /// Draws the list for this frame and records its targets (items, buttons) for clicks, keys and tooltips.
 /// `areas` are the screen's extra areas (`extra_areas::areas`), asked by the caller before JEI's state was locked.
-pub(crate) fn draw(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawContext, screen: &ScreenView<'_>, areas: &[[f32; 4]], mouse: [f32; 2]) {
+pub(crate) fn draw(
+    jei: &mut Jei,
+    host: &dyn ClientHost,
+    draw: &mut dyn DrawContext,
+    screen: &ScreenView<'_>,
+    areas: &[[f32; 4]],
+    mouse: [f32; 2],
+) {
     let gui = draw.size();
     let fresh = jei.list_cache.as_ref().is_some_and(|c| {
         c.key.0 == (screen.rect, gui) && c.key.1 == areas && c.key.2 == jei.list_page && c.key.3 == jei.listed_gen
@@ -118,12 +145,25 @@ pub(crate) fn draw(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawCont
                 } else if components.is_empty() {
                     (r, at, *item, None, Target::Stack(*item))
                 } else {
-                    (r, at, *item, crate::api::stack_with(*item, 1, components), Target::Sub(*item, components.clone()))
+                    (
+                        r,
+                        at,
+                        *item,
+                        crate::api::stack_with(*item, 1, components),
+                        Target::Sub(*item, components.clone()),
+                    )
                 }
             })
             .collect::<Vec<_>>();
         let hidden = if jei.edit_mode {
-            jei.listed.iter().skip(start).take(cells.len()).enumerate().filter(|(_, (k, c))| crate::hidden::is_hidden(jei, *k, c)).map(|(i, _)| i).collect()
+            jei.listed
+                .iter()
+                .skip(start)
+                .take(cells.len())
+                .enumerate()
+                .filter(|(_, (k, c))| crate::hidden::is_hidden(jei, *k, c))
+                .map(|(i, _)| i)
+                .collect()
         } else {
             Vec::new()
         };
@@ -153,7 +193,10 @@ pub(crate) fn draw(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawCont
     }
     let l = &c.layout;
     // The page row: "<", "page/pages", ">".
-    for ((r, label, target), x) in [(l.prev, "<", Target::ListPrev), (l.next, ">", Target::ListNext)].into_iter().zip(c.arrows_x) {
+    for ((r, label, target), x) in [(l.prev, "<", Target::ListPrev), (l.next, ">", Target::ListNext)]
+        .into_iter()
+        .zip(c.arrows_x)
+    {
         crate::window::button(draw, r, inside(r, mouse), c.pages > 1);
         draw.text(label, [x, r[1] + 3.0], 0xFFFF_FFFF, true);
         jei.targets.push((r, target));
@@ -178,7 +221,8 @@ pub(crate) fn draw(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawCont
         }
     }
     crate::perf::add(&crate::perf::ITEMS, t);
-    jei.targets.extend(c.cells.iter().map(|(r, _, _, _, target)| (*r, target.clone())));
+    jei.targets
+        .extend(c.cells.iter().map(|(r, _, _, _, target)| (*r, target.clone())));
     // The search box.
     let s = l.search;
     draw.fill(s, if jei.search_focus { 0xFFFF_FFFF } else { 0xFFA0_A0A0 });
@@ -191,18 +235,22 @@ pub(crate) fn draw(jei: &mut Jei, host: &dyn ClientHost, draw: &mut dyn DrawCont
     if jei.search_all && jei.search_focus {
         let tw = draw.text_width(&text);
         draw.fill([s[0] + 3.0, s[1] + 5.0, tw + 2.0, 10.0], 0xFF00_00FF);
-    } else if jei.search_focus && (jei.millis / 300) % 2 == 0 {
+    } else if jei.search_focus && (jei.millis / 300).is_multiple_of(2) {
         text.push('_');
     }
     draw.text(&text, [s[0] + 4.0, s[1] + 6.0], 0xFFE0_E0E0, true);
     jei.targets.push((s, Target::ListSearch));
-    let grid = [l.grid.origin[0], l.grid.origin[1], l.grid.columns as f32 * l.grid.cell, l.grid.rows as f32 * l.grid.cell];
+    let grid = [
+        l.grid.origin[0],
+        l.grid.origin[1],
+        l.grid.columns as f32 * l.grid.cell,
+        l.grid.rows as f32 * l.grid.cell,
+    ];
     crate::options::draw(jei, host, draw, grid, s, mouse);
     jei.list_cache = Some(c);
 }
 
-/// A press at `at`: true when the list took it. Clicks on an item show its recipes (button 1: its uses; Shift:
-/// a stack of it, as JEI's cheat mode gives); the page buttons turn the page; the search box takes focus, a right
+/// A press at `at`: true when the list took it. Clicks on an item show its recipes (button 1: its uses); the page buttons turn the page; the search box takes focus, a right
 /// click on it clears it. Any other press takes the focus away.
 pub(crate) fn press(jei: &mut Jei, at: [f32; 2], button: i32, shift: bool, ctrl: bool) -> bool {
     let Some(l) = jei.list.clone() else {
@@ -223,7 +271,11 @@ pub(crate) fn press(jei: &mut Jei, at: [f32; 2], button: i32, shift: bool, ctrl:
     }
     match target {
         Some(Target::ListPrev) => {
-            jei.list_page = if jei.list_page == 0 { pages - 1 } else { jei.list_page - 1 };
+            jei.list_page = if jei.list_page == 0 {
+                pages - 1
+            } else {
+                jei.list_page - 1
+            };
         }
         Some(Target::ListNext) => {
             jei.list_page = (jei.list_page + 1) % pages;
@@ -269,7 +321,9 @@ pub(crate) fn pressed_stack(jei: &Jei) -> Option<ItemStack> {
 }
 
 pub(crate) fn release(jei: &mut Jei, at: [f32; 2]) -> bool {
-    let Some((pressed, button, shift)) = jei.list_press.take() else { return false };
+    let Some((pressed, button, _shift)) = jei.list_press.take() else {
+        return false;
+    };
     // A fluid: its recipes (button 1: its uses), when released over the same fluid.
     if let Target::Fluid(fluid, _) = &pressed {
         if matches!(jei.target_at(at), Some(Target::Fluid(f, _)) if f == *fluid) {
@@ -282,21 +336,15 @@ pub(crate) fn release(jei: &mut Jei, at: [f32; 2]) -> bool {
         Target::Sub(i, c) => Some((*i, c.clone())),
         _ => None,
     };
-    let Some((item, components)) = key(&pressed) else { return true };
+    let Some((item, components)) = key(&pressed) else {
+        return true;
+    };
     if jei.target_at(at).as_ref().and_then(key) != Some((item, components.clone())) {
         return true;
     }
-    // Shift, or cheat mode (`options`): give it, a stack (cheat mode's right click: one).
-    if shift || jei.cheat_mode {
-        // `give` hands out the plain item only (a subtype would come out as the wrong stack).
-        if components.is_empty() {
-            let count = if jei.cheat_mode && !shift && button == 1 { 1 } else { 64 };
-            jei.actions.push(crate::state::Action::Give(item, count));
-        }
-    } else {
-        let focus = jei.focus_of(item, &components);
-        jei.open(focus, button == 1);
-    }
+    // No give on a survival server (the Horizon port has no cheat mode): a click shows the recipes.
+    let focus = jei.focus_of(item, &components);
+    jei.open(focus, button == 1);
     true
 }
 
@@ -307,7 +355,11 @@ pub(crate) fn scroll(jei: &mut Jei, dy: f64, at: [f32; 2]) -> bool {
         return false;
     }
     let pages = pages(jei.listed.len(), l.cells.len());
-    jei.list_page = if dy > 0.0 { (jei.list_page + pages - 1) % pages } else { (jei.list_page + 1) % pages };
+    jei.list_page = if dy > 0.0 {
+        (jei.list_page + pages - 1) % pages
+    } else {
+        (jei.list_page + 1) % pages
+    };
     true
 }
 
@@ -335,7 +387,11 @@ pub(crate) fn typed(jei: &mut Jei, ch: char) -> bool {
         return false;
     }
     if !ch.is_control() && jei.search.chars().count() < 128 {
-        let mut s = if std::mem::take(&mut jei.search_all) { String::new() } else { jei.search.clone() };
+        let mut s = if std::mem::take(&mut jei.search_all) {
+            String::new()
+        } else {
+            jei.search.clone()
+        };
         s.push(ch);
         jei.set_search(s);
     }
@@ -361,7 +417,12 @@ mod tests {
         let column = [l.grid.origin[0] - 2.0, 20.0, 20.0, 100.0];
         let skipped = layout(screen, [448.0, 252.0], &[column]).unwrap();
         assert!(skipped.cells.len() < 66);
-        assert!(skipped.cells.iter().all(|&n| !crate::extra_areas::overlaps(skipped.grid.cell_rect(n), column)));
+        assert!(
+            skipped
+                .cells
+                .iter()
+                .all(|&n| !crate::extra_areas::overlaps(skipped.grid.cell_rect(n), column))
+        );
         // A panel reaching the page row pushes "<" right of it.
         let tall = [l.grid.origin[0] - 2.0, 2.0, 20.0, 100.0];
         let pushed = layout(screen, [448.0, 252.0], &[tall]).unwrap();

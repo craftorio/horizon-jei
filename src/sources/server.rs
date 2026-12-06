@@ -17,7 +17,9 @@ static DATA: Mutex<Option<Data>> = Mutex::new(None);
 /// Bumped by every reload: the index is made again for a new generation.
 static GENERATION: Mutex<u64> = Mutex::new(0);
 /// The index of a generation, ready to send.
-static BUILT: Mutex<Option<(u64, Arc<Vec<Vec<u8>>>)>> = Mutex::new(None);
+/// The index's parts, as sent: (the data generation they were made from, the parts).
+type Built = (u64, Arc<Vec<Vec<u8>>>);
+static BUILT: Mutex<Option<Built>> = Mutex::new(None);
 /// A generation being built.
 static BUILDING: Mutex<Option<u64>> = Mutex::new(None);
 
@@ -43,7 +45,11 @@ const FOLDERS: [(&str, &str, Slot); 12] = [
     ("jei:sources_features", "worldgen/feature", Slot::Features),
     ("jei:sources_placed", "worldgen/placed_feature", Slot::Placed),
     ("jei:sources_biomes", "worldgen/biome", Slot::Biomes),
-    ("jei:sources_providers", "worldgen/block_state_provider", Slot::Providers),
+    (
+        "jei:sources_providers",
+        "worldgen/block_state_provider",
+        Slot::Providers,
+    ),
     ("jei:sources_rules", "worldgen/material_rule", Slot::Rules),
     ("jei:sources_settings", "worldgen/noise_settings", Slot::Settings),
     ("jei:sources_biome_tags", "tags/worldgen/biome", Slot::BiomeTags),
@@ -61,11 +67,14 @@ enum Read {
 }
 
 impl ServerReloadListener for Folder {
-    fn prepare(&self, context: &ServerReloadContext) -> Result<Box<dyn FnOnce() + Send + 'static>, ReloadResourceError> {
+    fn prepare(&self, context: &ServerReloadContext) -> Result<Box<dyn ReloadApply>, ReloadResourceError> {
         let slot = self.0;
         let read = match slot {
             Slot::Structures => Read::Palettes(
-                context.list().filter_map(|id| Some((id.to_string(), super::nbt::palette(context.read(id)?)))).collect(),
+                context
+                    .list()
+                    .filter_map(|id| Some((id.to_string(), super::nbt::palette(context.read(id)?))))
+                    .collect(),
             ),
             _ => Read::Json(
                 context
@@ -74,24 +83,26 @@ impl ServerReloadListener for Folder {
                     .collect(),
             ),
         };
-        Ok(Box::new(move || {
+        Ok(<dyn ReloadApply>::new(move || {
             let mut data = DATA.lock().unwrap_or_else(|e| e.into_inner());
             let d = data.get_or_insert_with(Data::default);
             match (slot, read) {
                 (Slot::Structures, Read::Palettes(p)) => d.structures = p,
-                (_, Read::Json(m)) => *match slot {
-                    Slot::Loot => &mut d.loot,
-                    Slot::Features => &mut d.features,
-                    Slot::Placed => &mut d.placed,
-                    Slot::Biomes => &mut d.biomes,
-                    Slot::Providers => &mut d.providers,
-                    Slot::Rules => &mut d.rules,
-                    Slot::Settings => &mut d.settings,
-                    Slot::BiomeTags => &mut d.biome_tags,
-                    Slot::StructureDefs => &mut d.structure_defs,
-                    Slot::TradeTags => &mut d.trade_tags,
-                    Slot::Trades | Slot::Structures => &mut d.trades,
-                } = m,
+                (_, Read::Json(m)) => {
+                    *match slot {
+                        Slot::Loot => &mut d.loot,
+                        Slot::Features => &mut d.features,
+                        Slot::Placed => &mut d.placed,
+                        Slot::Biomes => &mut d.biomes,
+                        Slot::Providers => &mut d.providers,
+                        Slot::Rules => &mut d.rules,
+                        Slot::Settings => &mut d.settings,
+                        Slot::BiomeTags => &mut d.biome_tags,
+                        Slot::StructureDefs => &mut d.structure_defs,
+                        Slot::TradeTags => &mut d.trade_tags,
+                        Slot::Trades | Slot::Structures => &mut d.trades,
+                    } = m
+                }
                 _ => {}
             }
             *GENERATION.lock().unwrap_or_else(|e| e.into_inner()) += 1;
@@ -106,7 +117,9 @@ pub(crate) fn listen(event: &mut AddServerReloadListenersEvent<'_>) {
             Slot::Structures => FileToIdConverter::new(folder, ".nbt"),
             _ => FileToIdConverter::json(folder),
         };
-        let (Ok(id), Ok(conv)) = (Identifier::parse(id), conv) else { continue };
+        let (Ok(id), Ok(conv)) = (Identifier::parse(id), conv) else {
+            continue;
+        };
         if let Err(e) = event.listeners.add_listener(id, conv, Arc::new(Folder(slot))) {
             eprintln!("[jei] {folder} not read: {e:?}");
         }
@@ -125,7 +138,7 @@ fn parts() -> Option<Arc<Vec<Vec<u8>>>> {
     if *building == Some(generation) {
         return None;
     }
-    let Some(data) = DATA.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return None };
+    let data = DATA.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
     *building = Some(generation);
     let started = std::thread::Builder::new().name("jei-sources".into()).spawn(move || {
         let text = index::build(&data).to_json();
@@ -155,7 +168,10 @@ pub(crate) fn send(host: &mut dyn ServerHost, player: u128) {
     let Some(parts) = parts() else { return };
     for part in parts.iter() {
         let Some(to) = host.player(player) else { return };
-        if to.send_payload(host, &PayloadId(CHANNEL.into()), PayloadBytes(part.clone())).is_err() {
+        if to
+            .send_payload(host, &PayloadId(CHANNEL.into()), PayloadBytes(part.clone()))
+            .is_err()
+        {
             return;
         }
     }
@@ -171,8 +187,13 @@ pub(crate) struct FromClient;
 
 impl IPayloadHandler for FromClient {
     fn handle(&self, _payload: PayloadBytes, cx: &mut dyn IPayloadContext) -> Result<(), PayloadHandleError> {
-        let player = cx.player().map_err(|e| PayloadHandleError::Failed(format!("{e:?}")))?.uuid();
-        let host = cx.server_host().map_err(|e| PayloadHandleError::Failed(format!("{e:?}")))?;
+        let player = cx
+            .player()
+            .map_err(|e| PayloadHandleError::Failed(format!("{e:?}")))?
+            .uuid();
+        let host = cx
+            .server_host()
+            .map_err(|e| PayloadHandleError::Failed(format!("{e:?}")))?;
         send(host, player);
         Ok(())
     }

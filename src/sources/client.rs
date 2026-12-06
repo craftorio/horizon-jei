@@ -20,7 +20,8 @@ static INDEX: Mutex<Option<Arc<Index>>> = Mutex::new(None);
 /// Bumped when a new index arrives: the cards are made again.
 pub(crate) static VERSION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// Parts of the generation arriving: generation, total, parts by number.
-static PARTS: Mutex<Option<(u64, usize, BTreeMap<usize, Vec<u8>>)>> = Mutex::new(None);
+type Parts = (u64, usize, BTreeMap<usize, Vec<u8>>);
+static PARTS: Mutex<Option<Parts>> = Mutex::new(None);
 /// When the client last asked.
 static ASKED: Mutex<u64> = Mutex::new(0);
 
@@ -81,10 +82,14 @@ impl IPayloadHandler for FromServer {
 }
 
 fn receive(data: &[u8]) {
-    let Some(nl) = data.iter().position(|b| *b == b'\n') else { return };
+    let Some(nl) = data.iter().position(|b| *b == b'\n') else {
+        return;
+    };
     let head = String::from_utf8_lossy(&data[..nl]);
     let mut nums = head.split(' ').filter_map(|n| n.parse::<u64>().ok());
-    let (Some(generation), Some(i), Some(total)) = (nums.next(), nums.next(), nums.next()) else { return };
+    let (Some(generation), Some(i), Some(total)) = (nums.next(), nums.next(), nums.next()) else {
+        return;
+    };
     let (i, total) = (i as usize, total as usize);
     let mut parts = PARTS.lock().unwrap_or_else(|e| e.into_inner());
     if parts.as_ref().is_none_or(|(g, t, _)| *g != generation || *t != total) {
@@ -111,7 +116,10 @@ pub(crate) fn snbt(spec: &str) -> Option<Compound> {
     let profession = parts.next()?;
     let level: i32 = parts.next().and_then(|l| l.parse().ok()).unwrap_or(1);
     let mut data = Compound::new();
-    data.insert("profession".into(), Tag::String(format!("minecraft:{profession}").as_str().into()));
+    data.insert(
+        "profession".into(),
+        Tag::String(format!("minecraft:{profession}").as_str().into()),
+    );
     data.insert("level".into(), Tag::Int(level));
     data.insert("type".into(), Tag::String("minecraft:plains".into()));
     let mut root = Compound::new();
@@ -124,15 +132,55 @@ pub(crate) fn snbt(spec: &str) -> Option<Compound> {
 
 const CATEGORIES: [(&str, &str, &str, &[&str]); 11] = [
     ("jei:world_gen", "jei.category.world_gen", "minecraft:grass_block", &[]),
-    ("jei:block_drops", "jei.category.block_drops", "minecraft:diamond_pickaxe", &["minecraft:diamond_pickaxe"]),
+    (
+        "jei:block_drops",
+        "jei.category.block_drops",
+        "minecraft:diamond_pickaxe",
+        &["minecraft:diamond_pickaxe"],
+    ),
     ("jei:mob_drops", "jei.category.mob_drops", "minecraft:zombie_head", &[]),
-    ("jei:chest_loot", "jei.category.chest_loot", "minecraft:chest", &["minecraft:chest"]),
-    ("jei:archaeology", "jei.category.archaeology", "minecraft:brush", &["minecraft:brush"]),
-    ("jei:fishing", "jei.category.fishing", "minecraft:fishing_rod", &["minecraft:fishing_rod"]),
-    ("jei:bartering", "jei.category.bartering", "minecraft:gold_ingot", &["minecraft:gold_ingot"]),
-    ("jei:shearing", "jei.category.shearing", "minecraft:shears", &["minecraft:shears"]),
-    ("jei:villager_trades", "jei.category.villager_trades", "minecraft:emerald", &[]),
-    ("jei:other_sources", "jei.category.other_sources", "minecraft:knowledge_book", &[]),
+    (
+        "jei:chest_loot",
+        "jei.category.chest_loot",
+        "minecraft:chest",
+        &["minecraft:chest"],
+    ),
+    (
+        "jei:archaeology",
+        "jei.category.archaeology",
+        "minecraft:brush",
+        &["minecraft:brush"],
+    ),
+    (
+        "jei:fishing",
+        "jei.category.fishing",
+        "minecraft:fishing_rod",
+        &["minecraft:fishing_rod"],
+    ),
+    (
+        "jei:bartering",
+        "jei.category.bartering",
+        "minecraft:gold_ingot",
+        &["minecraft:gold_ingot"],
+    ),
+    (
+        "jei:shearing",
+        "jei.category.shearing",
+        "minecraft:shears",
+        &["minecraft:shears"],
+    ),
+    (
+        "jei:villager_trades",
+        "jei.category.villager_trades",
+        "minecraft:emerald",
+        &[],
+    ),
+    (
+        "jei:other_sources",
+        "jei.category.other_sources",
+        "minecraft:knowledge_book",
+        &[],
+    ),
     ("jei:how_to_get", "jei.category.how_to_get", "minecraft:book", &[]),
 ];
 
@@ -155,7 +203,11 @@ fn extras(flags: u8) -> String {
 }
 
 fn amount(d: &Drop) -> String {
-    if d.low == d.high { format!("x{}", d.high.max(1)) } else { format!("x{}-{}", d.low, d.high) }
+    if d.low == d.high {
+        format!("x{}", d.high.max(1))
+    } else {
+        format!("x{}-{}", d.low, d.high)
+    }
 }
 
 fn short(id: &str) -> &str {
@@ -170,7 +222,11 @@ fn biome_list<'a>(biomes: impl Iterator<Item = &'a String>, of: usize) -> String
     }
     let names: Vec<String> = list.iter().take(6).map(|b| title_case(short(b))).collect();
     let more = list.len().saturating_sub(names.len());
-    if more > 0 { format!("{} and {more} more", names.join(", ")) } else { names.join(", ") }
+    if more > 0 {
+        format!("{} and {more} more", names.join(", "))
+    } else {
+        names.join(", ")
+    }
 }
 
 /// An entity's name in the game's language (resolved when drawn).
@@ -182,9 +238,12 @@ fn entity_name(id: &str) -> String {
 /// The item stacks a drop's item stands for: itself, or a tag's items.
 fn stacks(cx: &Ctx<'_>, tags: &mut HashMap<String, Vec<ItemKey>>, item: &str, count: u32) -> Vec<(ItemKey, u32)> {
     if let Some(tag) = item.strip_prefix('#') {
-        let keys = tags
-            .entry(tag.to_owned())
-            .or_insert_with(|| cx.ingredient_json(&Value::String(format!("#{tag}"))).into_iter().map(|(k, _)| k).collect());
+        let keys = tags.entry(tag.to_owned()).or_insert_with(|| {
+            cx.ingredient_json(&Value::String(format!("#{tag}")))
+                .into_iter()
+                .map(|(k, _)| k)
+                .collect()
+        });
         return keys.iter().map(|k| (*k, count)).collect();
     }
     cx.key(item).map(|k| vec![(k, count)]).unwrap_or_default()
@@ -200,7 +259,9 @@ fn drop_slot(c: &mut Card, at: [f32; 2], list: Vec<(ItemKey, u32)>, d: &Drop) {
 
 /// Adds the sources' categories and cards (from `ensure_index`).
 pub(crate) fn add(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<Card>) {
-    let Some(index) = INDEX.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return };
+    let Some(index) = INDEX.lock().unwrap_or_else(|e| e.into_inner()).clone() else {
+        return;
+    };
     let base = categories.len();
     for (id, title, icon, catalysts) in CATEGORIES {
         categories.push(Category {
@@ -227,7 +288,9 @@ pub(crate) fn add(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<
             }
         }
     }
-    let sort = |list: &mut Vec<(String, Drop)>| list.sort_by(|a, b| b.1.chance.total_cmp(&a.1.chance).then_with(|| a.0.cmp(&b.0)));
+    let sort = |list: &mut Vec<(String, Drop)>| {
+        list.sort_by(|a, b| b.1.chance.total_cmp(&a.1.chance).then_with(|| a.0.cmp(&b.0)))
+    };
 
     // World Gen: each ore's graph, then where other blocks generate.
     let world = cat("jei:world_gen");
@@ -237,7 +300,11 @@ pub(crate) fn add(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<
     for block in ore_blocks {
         let Some(key) = cx.key(block) else { continue };
         let mut ores = index.ores[block].clone();
-        ores.sort_by(|a, b| a.dimension.cmp(&b.dimension).then_with(|| a.biomes.is_some().cmp(&b.biomes.is_some())));
+        ores.sort_by(|a, b| {
+            a.dimension
+                .cmp(&b.dimension)
+                .then_with(|| a.biomes.is_some().cmp(&b.biomes.is_some()))
+        });
         let mut drops: Vec<(String, Drop)> = by_block.get(block).cloned().unwrap_or_default();
         drops.retain(|(_, d)| d.flags & (index::SILK | index::SHEARS) == 0);
         sort(&mut drops);
@@ -255,12 +322,38 @@ pub(crate) fn add(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<
                 None => "All biomes".to_owned(),
                 Some(b) => biome_list(b.iter(), index.biome_counts[ore.dimension]),
             };
-            c.texts.push(([22.0, 2.0], format!("\u{2}jei.source.dimension.{}\u{3}", ore.dimension), TEXT));
+            c.texts.push((
+                [22.0, 2.0],
+                format!("\u{2}jei.source.dimension.{}\u{3}", ore.dimension),
+                TEXT,
+            ));
             c.texts.push(([22.0, 11.0], clip(&scope, 24), 0xFF60_6060));
             let (bottom, height) = WORLD[ore.dimension];
-            c.graph = Some(Graph { rect: [1.0, 22.0, 158.0, 34.0], values: ore.layers.clone(), bottom, top: bottom + height - 1, peak: ore.peak });
-            c.texts.push(([1.0, 72.0], format!("\u{2}jei.source.ore.share\u{3}{}\u{3}{}\u{3}{}", percent(ore.share), ore.low, ore.high), TEXT));
-            c.texts.push(([1.0, 82.0], format!("\u{2}jei.source.ore.peak\u{3}{}\u{3}{}", ore.peak, trim_count(ore.per_chunk)), TEXT));
+            c.graph = Some(Graph {
+                rect: [1.0, 22.0, 158.0, 34.0],
+                values: ore.layers.clone(),
+                bottom,
+                top: bottom + height - 1,
+            });
+            c.texts.push((
+                [1.0, 72.0],
+                format!(
+                    "\u{2}jei.source.ore.share\u{3}{}\u{3}{}\u{3}{}",
+                    percent(ore.share),
+                    ore.low,
+                    ore.high
+                ),
+                TEXT,
+            ));
+            c.texts.push((
+                [1.0, 82.0],
+                format!(
+                    "\u{2}jei.source.ore.peak\u{3}{}\u{3}{}",
+                    ore.peak,
+                    trim_count(ore.per_chunk)
+                ),
+                TEXT,
+            ));
             cards.push(c);
         }
     }
@@ -274,7 +367,11 @@ pub(crate) fn add(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<
         }
         for (d, biomes) in &n.biomes {
             if !graphed.contains(&(block.clone(), *d)) && !n.terrain.contains(d) {
-                lines.push(format!("{}: {}", DIMENSIONS[*d], biome_list(biomes.iter(), index.biome_counts[*d])));
+                lines.push(format!(
+                    "{}: {}",
+                    DIMENSIONS[*d],
+                    biome_list(biomes.iter(), index.biome_counts[*d])
+                ));
             }
         }
         if !n.structures.is_empty() {
@@ -286,7 +383,8 @@ pub(crate) fn add(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<
         }
         let mut c = Card::new(world, [160.0, 20.0], &format!("jei:natural/{}", short(block)));
         c.slot([1.0, 1.0], Role::Output, vec![(key, 1)]);
-        c.texts.push(([22.0, 5.0], "\u{2}jei.source.generates\u{3}".to_owned(), TEXT));
+        c.texts
+            .push(([22.0, 5.0], "\u{2}jei.source.generates\u{3}".to_owned(), TEXT));
         for l in lines {
             c.texts.push(([0.0, 0.0], format!("\u{1}{l}"), TEXT));
         }
@@ -299,7 +397,11 @@ pub(crate) fn add(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<
         // A block that simply drops itself, as JEI's own lists never show: only blocks that need a tool
         // (silk touch, shears), drop something else, or drop by chance or in numbers get a card.
         let plain = |(item, d): &(String, Drop)| {
-            *item == block && d.flags & (index::SILK | index::SHEARS) == 0 && d.chance >= 1.0 && d.low <= 1 && d.high <= 1
+            *item == block
+                && d.flags & (index::SILK | index::SHEARS) == 0
+                && d.chance >= 1.0
+                && d.low <= 1
+                && d.high <= 1
         };
         if list.iter().all(plain) {
             continue;
@@ -310,9 +412,14 @@ pub(crate) fn add(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<
         let Some(icon) = icon else { continue };
         let per_row = 5;
         let rows = list.len().div_ceil(per_row).max(1);
-        let mut c = Card::new(blocks, [52.0 + per_row as f32 * STEP, 24.0 + rows as f32 * 28.0 - 6.0], &format!("jei:block_drops/{}", short(&block)));
+        let mut c = Card::new(
+            blocks,
+            [52.0 + per_row as f32 * STEP, 24.0 + rows as f32 * 28.0 - 6.0],
+            &format!("jei:block_drops/{}", short(&block)),
+        );
         let (ns, path) = block.split_once(':').unwrap_or(("minecraft", &block));
-        c.texts.push(([1.0, 1.0], format!("\u{2}%s\u{3}\u{1}block.{ns}.{path}"), TEXT));
+        c.texts
+            .push(([1.0, 1.0], format!("\u{2}%s\u{3}\u{1}block.{ns}.{path}"), TEXT));
         c.slot([1.0, 15.0], Role::Input, vec![(icon, 1)]);
         c.arrow = Some([22.0, 14.0]);
         for (i, (item, d)) in list.iter().enumerate() {
@@ -334,14 +441,27 @@ pub(crate) fn add(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<
         list.retain(|(i, _)| seen.insert(i.clone()));
         for (item, m, note) in CODE_DROPS {
             if *m == mob && !list.iter().any(|(i, _)| i == item) {
-                list.push(((*item).to_owned(), Drop { source: Source::Mob(mob.clone()), chance: 0.0, low: 1, high: 1, flags: index::MAYBE }));
+                list.push((
+                    (*item).to_owned(),
+                    Drop {
+                        source: Source::Mob(mob.clone()),
+                        chance: 0.0,
+                        low: 1,
+                        high: 1,
+                        flags: index::MAYBE,
+                    },
+                ));
                 let _ = note;
             }
         }
         let per_row = 5;
         let rows = list.len().div_ceil(per_row).max(1);
         let height = (46.0 + rows as f32 * 28.0).max(80.0);
-        let mut c = Card::new(mobs, [46.0 + per_row as f32 * STEP, height], &format!("jei:mob_drops/{}", short(&mob)));
+        let mut c = Card::new(
+            mobs,
+            [46.0 + per_row as f32 * STEP, height],
+            &format!("jei:mob_drops/{}", short(&mob)),
+        );
         c.entity = Some((mob.clone(), String::new(), [1.0, 1.0, 40.0, 56.0]));
         c.texts.push(([46.0, 2.0], entity_name(&mob), TEXT));
         let (category, by_dim) = index.spawns.get(&mob).cloned().unwrap_or_default();
@@ -361,7 +481,11 @@ pub(crate) fn add(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<
         {
             parts.push((*placed).to_owned());
         }
-        let spawn = if parts.is_empty() { "Spawns: other ways (events, spawners)".to_owned() } else { format!("Spawns: {}", parts.join("; ")) };
+        let spawn = if parts.is_empty() {
+            "Spawns: other ways (events, spawners)".to_owned()
+        } else {
+            format!("Spawns: {}", parts.join("; "))
+        };
         let mut info = vec![clip(&spawn, 26)];
         if spawn.chars().count() > 26 {
             c.hovers.push(([46.0, 11.0, 120.0, 10.0], vec![spawn.clone()]));
@@ -386,9 +510,13 @@ pub(crate) fn add(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<
             let at = [46.0 + (i % per_row) as f32 * STEP, 46.0 + (i / per_row) as f32 * 28.0];
             if d.chance <= 0.0 {
                 // A drop the game's code makes (a creeper's discs): its note instead of a chance.
-                let note = CODE_DROPS.iter().find(|(i, m, _)| *i == item && *m == mob).map_or("", |n| n.2);
+                let note = CODE_DROPS
+                    .iter()
+                    .find(|(i, m, _)| *i == item && *m == mob)
+                    .map_or("", |n| n.2);
                 c.slot(at, Role::Output, stacks_of);
-                c.hovers.push(([at[0] - 1.0, at[1] - 1.0, 18.0, 18.0], vec![note.to_owned()]));
+                c.hovers
+                    .push(([at[0] - 1.0, at[1] - 1.0, 18.0, 18.0], vec![note.to_owned()]));
             } else {
                 drop_slot(&mut c, at, stacks_of, d);
             }
@@ -408,7 +536,18 @@ pub(crate) fn add(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<
         });
         sort(&mut list);
         let path = short(&id);
-        let path = ["gameplay/", "chests/", "archaeology/", "shearing/", "pots/", "dispensers/", "spawners/"].iter().find_map(|p| path.strip_prefix(p)).unwrap_or(path);
+        let path = [
+            "gameplay/",
+            "chests/",
+            "archaeology/",
+            "shearing/",
+            "pots/",
+            "dispensers/",
+            "spawners/",
+        ]
+        .iter()
+        .find_map(|p| path.strip_prefix(p))
+        .unwrap_or(path);
         let per_row = 7;
         let rows = list.len().div_ceil(per_row).max(1);
         let mut c = Card::new(category, [per_row as f32 * STEP, 14.0 + rows as f32 * 28.0], &id);
@@ -429,19 +568,34 @@ pub(crate) fn add(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<
     for t in &index.trades {
         let Some(gives) = cx.key(&t.gives.0) else { continue };
         let wandering = t.who == "wandering_trader";
-        let mut c = Card::new(trades, [140.0, 48.0], &format!("jei:trade/{}/{}", t.who, short(&t.gives.0)));
+        let mut c = Card::new(
+            trades,
+            [140.0, 48.0],
+            &format!("jei:trade/{}/{}", t.who, short(&t.gives.0)),
+        );
         let (kind, spec) = if wandering {
             ("minecraft:wandering_trader".to_owned(), String::new())
         } else {
-            ("minecraft:villager".to_owned(), format!("villager:{}:{}", t.who, t.level.unwrap_or(1)))
+            (
+                "minecraft:villager".to_owned(),
+                format!("villager:{}:{}", t.who, t.level.unwrap_or(1)),
+            )
         };
         c.entity = Some((kind, spec, [1.0, 1.0, 26.0, 46.0]));
         // The profession, and under it the level by the merchant screen's own names: the work station's icon
         // takes the card's top right, so both stay within the 94 pixels before it.
-        let who = if wandering { "entity.minecraft.wandering_trader".to_owned() } else { format!("entity.minecraft.villager.{}", t.who) };
+        let who = if wandering {
+            "entity.minecraft.wandering_trader".to_owned()
+        } else {
+            format!("entity.minecraft.villager.{}", t.who)
+        };
         c.texts.push(([30.0, 2.0], format!("\u{2}%s\u{3}\u{1}{who}"), TEXT));
         if let Some(l) = t.level.filter(|_| !wandering) {
-            c.texts.push(([30.0, 11.0], format!("\u{2}%s\u{3}\u{1}merchant.level.{}", l.clamp(1, 5)), 0xFF60_6060));
+            c.texts.push((
+                [30.0, 11.0],
+                format!("\u{2}%s\u{3}\u{1}merchant.level.{}", l.clamp(1, 5)),
+                0xFF60_6060,
+            ));
         }
         for (i, (item, n)) in t.wants.iter().enumerate().take(2) {
             if let Some(k) = cx.key(item) {
@@ -471,12 +625,18 @@ pub(crate) fn add(cx: &Ctx<'_>, categories: &mut Vec<Category>, cards: &mut Vec<
     concrete.sort();
     for powder in concrete {
         let hard = powder.trim_end_matches("_powder");
-        let (Some(p), Some(k)) = (cx.key(powder), cx.key(hard)) else { continue };
+        let (Some(p), Some(k)) = (cx.key(powder), cx.key(hard)) else {
+            continue;
+        };
         let mut c = Card::new(how, [160.0, 20.0], &format!("jei:how_to_get/{}", short(hard)));
         c.slot([1.0, 1.0], Role::Input, vec![(p, 1)]);
         c.arrow = Some([22.0, 0.0]);
         c.slot([52.0, 1.0], Role::Output, vec![(k, 1)]);
-        c.texts.push(([0.0, 0.0], "\u{1}Concrete powder hardens into concrete where it touches water.".to_owned(), TEXT));
+        c.texts.push((
+            [0.0, 0.0],
+            "\u{1}Concrete powder hardens into concrete where it touches water.".to_owned(),
+            TEXT,
+        ));
         cards.push(c);
     }
     notes.sort();
@@ -508,8 +668,10 @@ fn experience(mob: &str, category: &str) -> &'static str {
         "blaze" | "guardian" | "elder_guardian" | "evoker" | "illusioner" | "breeze" => "10",
         "slime" | "magma_cube" => "by size",
         "villager" | "wandering_trader" | "iron_golem" | "snow_golem" | "allay" | "bat" => "0",
-        "zombie" | "husk" | "drowned" | "skeleton" | "stray" | "bogged" | "creeper" | "spider" | "cave_spider" | "enderman" | "ghast" | "hoglin" | "zoglin" | "phantom" | "piglin" | "pillager" | "shulker"
-        | "silverfish" | "endermite" | "vex" | "vindicator" | "warden" | "witch" | "wither_skeleton" | "zombie_villager" | "zombified_piglin" => "5",
+        "zombie" | "husk" | "drowned" | "skeleton" | "stray" | "bogged" | "creeper" | "spider" | "cave_spider"
+        | "enderman" | "ghast" | "hoglin" | "zoglin" | "phantom" | "piglin" | "pillager" | "shulker" | "silverfish"
+        | "endermite" | "vex" | "vindicator" | "warden" | "witch" | "wither_skeleton" | "zombie_villager"
+        | "zombified_piglin" => "5",
         _ if category == "monster" => "5",
         _ => "1-3",
     }
@@ -533,18 +695,66 @@ const WORK_STATIONS: [(&str, &str); 13] = [
 
 const CODE_DROPS: &[(&str, &str, &str)] = &[
     ("minecraft:nether_star", "minecraft:wither", "Wither: always, x1"),
-    ("minecraft:music_disc_11", "minecraft:creeper", "Creeper killed by a skeleton or bogged"),
-    ("minecraft:music_disc_13", "minecraft:creeper", "Creeper killed by a skeleton or bogged"),
-    ("minecraft:music_disc_blocks", "minecraft:creeper", "Creeper killed by a skeleton or bogged"),
-    ("minecraft:music_disc_cat", "minecraft:creeper", "Creeper killed by a skeleton or bogged"),
-    ("minecraft:music_disc_chirp", "minecraft:creeper", "Creeper killed by a skeleton or bogged"),
-    ("minecraft:music_disc_far", "minecraft:creeper", "Creeper killed by a skeleton or bogged"),
-    ("minecraft:music_disc_mall", "minecraft:creeper", "Creeper killed by a skeleton or bogged"),
-    ("minecraft:music_disc_mellohi", "minecraft:creeper", "Creeper killed by a skeleton or bogged"),
-    ("minecraft:music_disc_stal", "minecraft:creeper", "Creeper killed by a skeleton or bogged"),
-    ("minecraft:music_disc_strad", "minecraft:creeper", "Creeper killed by a skeleton or bogged"),
-    ("minecraft:music_disc_wait", "minecraft:creeper", "Creeper killed by a skeleton or bogged"),
-    ("minecraft:music_disc_ward", "minecraft:creeper", "Creeper killed by a skeleton or bogged"),
+    (
+        "minecraft:music_disc_11",
+        "minecraft:creeper",
+        "Creeper killed by a skeleton or bogged",
+    ),
+    (
+        "minecraft:music_disc_13",
+        "minecraft:creeper",
+        "Creeper killed by a skeleton or bogged",
+    ),
+    (
+        "minecraft:music_disc_blocks",
+        "minecraft:creeper",
+        "Creeper killed by a skeleton or bogged",
+    ),
+    (
+        "minecraft:music_disc_cat",
+        "minecraft:creeper",
+        "Creeper killed by a skeleton or bogged",
+    ),
+    (
+        "minecraft:music_disc_chirp",
+        "minecraft:creeper",
+        "Creeper killed by a skeleton or bogged",
+    ),
+    (
+        "minecraft:music_disc_far",
+        "minecraft:creeper",
+        "Creeper killed by a skeleton or bogged",
+    ),
+    (
+        "minecraft:music_disc_mall",
+        "minecraft:creeper",
+        "Creeper killed by a skeleton or bogged",
+    ),
+    (
+        "minecraft:music_disc_mellohi",
+        "minecraft:creeper",
+        "Creeper killed by a skeleton or bogged",
+    ),
+    (
+        "minecraft:music_disc_stal",
+        "minecraft:creeper",
+        "Creeper killed by a skeleton or bogged",
+    ),
+    (
+        "minecraft:music_disc_strad",
+        "minecraft:creeper",
+        "Creeper killed by a skeleton or bogged",
+    ),
+    (
+        "minecraft:music_disc_wait",
+        "minecraft:creeper",
+        "Creeper killed by a skeleton or bogged",
+    ),
+    (
+        "minecraft:music_disc_ward",
+        "minecraft:creeper",
+        "Creeper killed by a skeleton or bogged",
+    ),
 ];
 
 /// Where the game places the mobs no biome spawns and no structure's spawn overrides name: the structures whose
@@ -559,13 +769,19 @@ const PLACED: &[(&str, &str)] = &[
     ("minecraft:allay", "caged in Pillager Outposts, Woodland Mansions"),
     ("minecraft:iron_golem", "in Villages; built, or called by villagers"),
     ("minecraft:villager", "in Villages"),
-    ("minecraft:zombie_villager", "in Igloos, abandoned Villages; zombies infect villagers"),
+    (
+        "minecraft:zombie_villager",
+        "in Igloos, abandoned Villages; zombies infect villagers",
+    ),
     ("minecraft:warden", "summoned by Sculk Shriekers in Ancient Cities"),
     ("minecraft:ender_dragon", "in The End"),
     ("minecraft:wither", "built from soul sand and wither skulls"),
     ("minecraft:snow_golem", "built from snow and a carved pumpkin"),
     ("minecraft:creaking", "from a Creaking Heart at night"),
-    ("minecraft:silverfish", "from infested blocks and spawners in Strongholds"),
+    (
+        "minecraft:silverfish",
+        "from infested blocks and spawners in Strongholds",
+    ),
     ("minecraft:cave_spider", "from spawners in Mineshafts"),
     ("minecraft:blaze", "in Nether Fortresses"),
     ("minecraft:wandering_trader", "near players, with trader llamas"),
@@ -578,28 +794,82 @@ const PLACED: &[(&str, &str)] = &[
 const SPECIAL: &[(&str, &str)] = &[
     ("minecraft:blue_egg", "Laid by cold chickens."),
     ("minecraft:brown_egg", "Laid by warm chickens."),
-    ("minecraft:budding_amethyst", "Lines amethyst geodes; breaks to nothing, so it can't be collected in survival."),
-    ("minecraft:chorus_plant", "Grows on end stone in the End Highlands; breaks into chorus fruit, so only creative mode holds it."),
-    ("minecraft:dirt_path", "Use a shovel on dirt or grass; Silk Touch keeps it."),
+    (
+        "minecraft:budding_amethyst",
+        "Lines amethyst geodes; breaks to nothing, so it can't be collected in survival.",
+    ),
+    (
+        "minecraft:chorus_plant",
+        "Grows on end stone in the End Highlands; breaks into chorus fruit, so only creative mode holds it.",
+    ),
+    (
+        "minecraft:dirt_path",
+        "Use a shovel on dirt or grass; Silk Touch keeps it.",
+    ),
     ("minecraft:farmland", "Use a hoe on dirt or grass; Silk Touch keeps it."),
-    ("minecraft:frogspawn", "Laid by frogs on water; can't be collected in survival."),
+    (
+        "minecraft:frogspawn",
+        "Laid by frogs on water; can't be collected in survival.",
+    ),
     ("minecraft:flow_pottery_sherd", "From decorated pots in Trial Chambers."),
-    ("minecraft:guster_pottery_sherd", "From decorated pots in Trial Chambers."),
-    ("minecraft:scrape_pottery_sherd", "From decorated pots in Trial Chambers."),
-    ("minecraft:infested_chiseled_stone_bricks", "Generated in strongholds; turns to a silverfish when broken, so only creative mode holds it."),
-    ("minecraft:infested_cobblestone", "Generated in igloos and woodland mansions; can't be collected in survival."),
-    ("minecraft:infested_cracked_stone_bricks", "Generated in strongholds; can't be collected in survival."),
-    ("minecraft:infested_mossy_stone_bricks", "Generated in strongholds; can't be collected in survival."),
-    ("minecraft:infested_stone_bricks", "Generated in strongholds; can't be collected in survival."),
-    ("minecraft:infested_stone", "Generated in mountains; can't be collected in survival."),
-    ("minecraft:infested_deepslate", "Generated in deep mountains; can't be collected in survival."),
-    ("minecraft:reinforced_deepslate", "Around the Ancient City's center; can't be collected in survival."),
-    ("minecraft:spawner", "Dungeons, strongholds, mineshafts, fortresses and bastions; can't be collected in survival."),
-    ("minecraft:trial_spawner", "Trial Chambers; can't be collected in survival."),
+    (
+        "minecraft:guster_pottery_sherd",
+        "From decorated pots in Trial Chambers.",
+    ),
+    (
+        "minecraft:scrape_pottery_sherd",
+        "From decorated pots in Trial Chambers.",
+    ),
+    (
+        "minecraft:infested_chiseled_stone_bricks",
+        "Generated in strongholds; turns to a silverfish when broken, so only creative mode holds it.",
+    ),
+    (
+        "minecraft:infested_cobblestone",
+        "Generated in igloos and woodland mansions; can't be collected in survival.",
+    ),
+    (
+        "minecraft:infested_cracked_stone_bricks",
+        "Generated in strongholds; can't be collected in survival.",
+    ),
+    (
+        "minecraft:infested_mossy_stone_bricks",
+        "Generated in strongholds; can't be collected in survival.",
+    ),
+    (
+        "minecraft:infested_stone_bricks",
+        "Generated in strongholds; can't be collected in survival.",
+    ),
+    (
+        "minecraft:infested_stone",
+        "Generated in mountains; can't be collected in survival.",
+    ),
+    (
+        "minecraft:infested_deepslate",
+        "Generated in deep mountains; can't be collected in survival.",
+    ),
+    (
+        "minecraft:reinforced_deepslate",
+        "Around the Ancient City's center; can't be collected in survival.",
+    ),
+    (
+        "minecraft:spawner",
+        "Dungeons, strongholds, mineshafts, fortresses and bastions; can't be collected in survival.",
+    ),
+    (
+        "minecraft:trial_spawner",
+        "Trial Chambers; can't be collected in survival.",
+    ),
     ("minecraft:vault", "Trial Chambers; can't be collected in survival."),
     ("minecraft:sulfur_cube_bucket", "Use a water bucket on a sulfur cube."),
-    ("minecraft:suspicious_gravel", "Trail ruins and cold ocean ruins; only creative mode holds it. Use a brush for its loot."),
-    ("minecraft:suspicious_sand", "Desert wells, pyramids and warm ocean ruins; only creative mode holds it. Use a brush for its loot."),
+    (
+        "minecraft:suspicious_gravel",
+        "Trail ruins and cold ocean ruins; only creative mode holds it. Use a brush for its loot.",
+    ),
+    (
+        "minecraft:suspicious_sand",
+        "Desert wells, pyramids and warm ocean ruins; only creative mode holds it. Use a brush for its loot.",
+    ),
     ("minecraft:water_bucket", "Use a bucket on a water source."),
     ("minecraft:lava_bucket", "Use a bucket on a lava source."),
     ("minecraft:milk_bucket", "Use a bucket on a cow, goat or mooshroom."),
@@ -607,20 +877,44 @@ const SPECIAL: &[(&str, &str)] = &[
     ("minecraft:cod_bucket", "Use a water bucket on a cod."),
     ("minecraft:salmon_bucket", "Use a water bucket on a salmon."),
     ("minecraft:pufferfish_bucket", "Use a water bucket on a pufferfish."),
-    ("minecraft:tropical_fish_bucket", "Use a water bucket on a tropical fish."),
+    (
+        "minecraft:tropical_fish_bucket",
+        "Use a water bucket on a tropical fish.",
+    ),
     ("minecraft:axolotl_bucket", "Use a water bucket on an axolotl."),
     ("minecraft:tadpole_bucket", "Use a water bucket on a tadpole."),
     ("minecraft:glass_bottle", "Crafted, or dropped by witches."),
-    ("minecraft:honey_bottle", "Use a glass bottle on a full bee nest or beehive."),
-    ("minecraft:dragon_breath", "Use a glass bottle in the Ender Dragon's breath."),
-    ("minecraft:dragon_egg", "Appears on the exit portal after the first Ender Dragon kill."),
+    (
+        "minecraft:honey_bottle",
+        "Use a glass bottle on a full bee nest or beehive.",
+    ),
+    (
+        "minecraft:dragon_breath",
+        "Use a glass bottle in the Ender Dragon's breath.",
+    ),
+    (
+        "minecraft:dragon_egg",
+        "Appears on the exit portal after the first Ender Dragon kill.",
+    ),
     ("minecraft:elytra", "In an item frame on End Ships, in End Cities."),
-    ("minecraft:ominous_bottle", "Dropped by raid captains; found in ominous trial vaults."),
-    ("minecraft:experience_bottle", "Clerics sell them; also found in chests."),
-    ("minecraft:filled_map", "Use an empty map; cartographers sell explorer maps."),
+    (
+        "minecraft:ominous_bottle",
+        "Dropped by raid captains; found in ominous trial vaults.",
+    ),
+    (
+        "minecraft:experience_bottle",
+        "Clerics sell them; also found in chests.",
+    ),
+    (
+        "minecraft:filled_map",
+        "Use an empty map; cartographers sell explorer maps.",
+    ),
     ("minecraft:written_book", "Sign a book and quill."),
     ("minecraft:firework_star", "Crafted with gunpowder and dye."),
-    ("minecraft:player_head", "Dropped by a player killed by a charged creeper."),
+    (
+        "minecraft:player_head",
+        "Dropped by a player killed by a charged creeper.",
+    ),
     ("minecraft:command_block", "Creative mode only, with /give."),
     ("minecraft:chain_command_block", "Creative mode only, with /give."),
     ("minecraft:repeating_command_block", "Creative mode only, with /give."),

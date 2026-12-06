@@ -36,7 +36,10 @@ static HANDLERS: Mutex<Vec<(String, TargetsFn, AcceptFn)>> = Mutex::new(Vec::new
 /// or of a mod's own screen by its id (`ScreenView::mod_screen`). Registering the same pair again does nothing.
 pub fn register(menu: &str, targets: TargetsFn, accept: AcceptFn) {
     let mut h = HANDLERS.lock().unwrap_or_else(|e| e.into_inner());
-    if !h.iter().any(|(m, t, a)| m == menu && std::ptr::fn_addr_eq(*t, targets) && std::ptr::fn_addr_eq(*a, accept)) {
+    if !h
+        .iter()
+        .any(|(m, t, a)| m == menu && std::ptr::fn_addr_eq(*t, targets) && std::ptr::fn_addr_eq(*a, accept))
+    {
         h.push((menu.to_owned(), targets, accept));
     }
 }
@@ -49,20 +52,29 @@ pub(crate) fn targets(host: &dyn ClientHost, screen: &ScreenView<'_>) -> Vec<(Ta
             return Vec::new();
         }
         h.iter()
-            .filter(|(m, _, _)| screen.menu == Some(m.as_str()) || screen.mod_screen == Some(m.as_str()))
+            .filter(|(m, _, _)| screen.menu == Some(m.as_str()) || host.mod_screen() == Some(m.as_str()))
             .map(|(_, t, a)| (*t, *a))
             .collect()
     };
     let mut out = Vec::new();
     for (t, a) in handlers {
-        out.extend(t(host, screen).into_iter().filter(|g| g.rect.iter().all(|v| v.is_finite())).map(|g| (g, a)));
+        out.extend(
+            t(host, screen)
+                .into_iter()
+                .filter(|g| g.rect.iter().all(|v| v.is_finite()))
+                .map(|g| (g, a)),
+        );
     }
     out
 }
 
 /// The target under `at`, if any.
 pub(crate) fn target_at(targets: &[(Target, AcceptFn)], at: [f32; 2]) -> Option<(Target, AcceptFn)> {
-    targets.iter().rev().find(|(g, _)| crate::state::inside(g.rect, at)).copied()
+    targets
+        .iter()
+        .rev()
+        .find(|(g, _)| crate::state::inside(g.rect, at))
+        .copied()
 }
 
 #[cfg(test)]
@@ -73,7 +85,15 @@ mod tests {
 
     #[test]
     fn the_last_target_under_the_pointer_takes_the_drop() {
-        let t = |x: f32, id: u32| (Target { rect: [x, 0.0, 16.0, 16.0], id }, none as AcceptFn);
+        let t = |x: f32, id: u32| {
+            (
+                Target {
+                    rect: [x, 0.0, 16.0, 16.0],
+                    id,
+                },
+                none as AcceptFn,
+            )
+        };
         let list = [t(0.0, 1), t(8.0, 2), t(40.0, 3)];
         assert_eq!(target_at(&list, [10.0, 5.0]).map(|(g, _)| g.id), Some(2));
         assert_eq!(target_at(&list, [2.0, 5.0]).map(|(g, _)| g.id), Some(1));

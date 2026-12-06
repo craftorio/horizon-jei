@@ -15,8 +15,13 @@ pub(crate) fn load(jei: &mut Jei, host: &dyn Host) {
         return;
     }
     jei.hidden_loaded = true;
-    let Ok(bytes) = std::fs::read(host.config_dir().join(FILE)) else { return };
-    jei.hidden = String::from_utf8_lossy(&bytes).lines().filter_map(|l| parse(jei, l)).collect();
+    let Some(bytes) = crate::files::read(host, FILE) else {
+        return;
+    };
+    jei.hidden = String::from_utf8_lossy(&bytes)
+        .lines()
+        .filter_map(|l| parse(jei, l))
+        .collect();
 }
 
 fn parse(jei: &Jei, line: &str) -> Option<(ItemKey, Option<String>)> {
@@ -31,26 +36,31 @@ pub(crate) fn save(jei: &Jei, host: &dyn Host) {
     let text: String = jei
         .hidden
         .iter()
-        .filter_map(|(k, c)| Some(format!("{} {}\n", k.id(host)?, c.as_deref().unwrap_or("*"))))
+        .map(|(k, c)| (k.id(host), c))
+        .filter(|(id, _)| !id.is_empty())
+        .map(|(id, c)| format!("{id} {}\n", c.as_deref().unwrap_or("*")))
         .map(|l| l.replace(" \n", "\n"))
         .collect();
-    let path = host.config_dir().join(FILE);
-    if let Err(e) = path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&path, text.as_bytes())) {
+    if let Err(e) = crate::files::write(host, FILE, text.as_bytes()) {
         eprintln!("[jei] hidden ingredients not saved: {e:?}");
     }
 }
 
 /// Whether a list entry (item, components as JSON) is hidden.
 pub(crate) fn is_hidden(jei: &Jei, item: ItemKey, components: &str) -> bool {
-    jei.hidden.iter().any(|(k, c)| *k == item && c.as_deref().is_none_or(|c| c == components))
+    jei.hidden
+        .iter()
+        .any(|(k, c)| *k == item && c.as_deref().is_none_or(|c| c == components))
 }
 
 /// Ctrl-click in edit mode: hides the entry (`all`: every stack of the item), or shows it again when it was hidden.
 pub(crate) fn toggle(jei: &mut Jei, item: ItemKey, components: &str, all: bool) {
     if is_hidden(jei, item, components) {
-        jei.hidden.retain(|(k, c)| !(*k == item && c.as_deref().is_none_or(|c| all || c == components)));
+        jei.hidden
+            .retain(|(k, c)| !(*k == item && c.as_deref().is_none_or(|c| all || c == components)));
     } else {
-        jei.hidden.push((item, if all { None } else { Some(components.to_owned()) }));
+        jei.hidden
+            .push((item, if all { None } else { Some(components.to_owned()) }));
     }
 }
 

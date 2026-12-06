@@ -57,13 +57,18 @@ pub(super) fn anchor(v: &Value, (bottom, height): (i32, i32)) -> i32 {
 /// How a placed ore's veins spread over Y: the chance of each Y from the dimension's bottom up.
 pub(super) fn height_shape(placement: &[Value], world: (i32, i32)) -> Vec<f64> {
     let mut out = vec![0.0; world.1 as usize];
-    let Some(h) = placement.iter().find_map(|p| (p.get("type")?.as_str()? == "minecraft:height_range").then(|| p.get("height"))?) else {
+    let Some(h) = placement
+        .iter()
+        .find_map(|p| (p.get("type")?.as_str()? == "minecraft:height_range").then(|| p.get("height"))?)
+    else {
         out.fill(1.0 / f64::from(world.1));
         return out;
     };
     let kind = h.get("type").and_then(Value::as_str).unwrap_or("minecraft:uniform");
     let low = h.get("min_inclusive").map_or(world.0, |a| anchor(a, world));
-    let high = h.get("max_inclusive").map_or(world.0 + world.1 - 1, |a| anchor(a, world));
+    let high = h
+        .get("max_inclusive")
+        .map_or(world.0 + world.1 - 1, |a| anchor(a, world));
     let width = (high - low).max(0);
     let mut sum = 0.0;
     for y in low..=high {
@@ -72,7 +77,11 @@ pub(super) fn height_shape(placement: &[Value], world: (i32, i32)) -> Vec<f64> {
             let middle = f64::from(low + high) / 2.0;
             let half = f64::from(width) / 2.0;
             let d = (f64::from(y) - middle).abs();
-            if d <= plateau / 2.0 { 1.0 } else { (half - d + 1.0).max(0.0) / (half - plateau / 2.0 + 1.0).max(1.0) }
+            if d <= plateau / 2.0 {
+                1.0
+            } else {
+                (half - d + 1.0).max(0.0) / (half - plateau / 2.0 + 1.0).max(1.0)
+            }
         } else if kind.contains("biased") {
             1.0 / (1.0 + f64::from(y - low))
         } else {
@@ -94,10 +103,12 @@ pub(super) fn tries(placement: &[Value]) -> f64 {
     let mut n = 1.0;
     for p in placement {
         match p.get("type").and_then(Value::as_str).unwrap_or("") {
-            "minecraft:count" => n *= p.get("count").map_or(1.0, |c| match c.get("min_inclusive") {
-                Some(lo) => (average(lo) + c.get("max_inclusive").map_or(0.0, average)) / 2.0,
-                None => average(c),
-            }),
+            "minecraft:count" => {
+                n *= p.get("count").map_or(1.0, |c| match c.get("min_inclusive") {
+                    Some(lo) => (average(lo) + c.get("max_inclusive").map_or(0.0, average)) / 2.0,
+                    None => average(c),
+                })
+            }
             "minecraft:rarity_filter" => n /= p.get("chance").and_then(Value::as_f64).unwrap_or(1.0).max(1.0),
             _ => {}
         }
@@ -128,7 +139,8 @@ pub(super) fn title_case(text: &str) -> String {
         .filter(|w| !w.is_empty())
         .map(|w| {
             let mut c = w.chars();
-            c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
+            c.next()
+                .map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
         })
         .collect::<Vec<_>>()
         .join(" ")
@@ -152,5 +164,9 @@ pub(super) fn percent(chance: f64) -> String {
 
 /// A count without a trailing ".0".
 pub(super) fn trim_count(n: f64) -> String {
-    if n >= 10.0 { format!("{n:.0}") } else { format!("{n:.1}") }
+    if n >= 10.0 {
+        format!("{n:.0}")
+    } else {
+        format!("{n:.1}")
+    }
 }
