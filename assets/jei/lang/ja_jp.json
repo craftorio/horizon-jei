@@ -38,7 +38,6 @@
   "jei.edit.off": "JEI 編集モード オフ",
   "jei.modname.jei": "JEI",
   "jei.config.title": "JEI の設定",
-  "jei.config.cheat": "チートモード: クリックでアイテムを入手",
   "jei.config.edit": "編集モード: Ctrl+クリックで非表示",
   "jei.config.bookmarks": "ブックマークを表示",
   "jei.config.list": "アイテム一覧を表示 (Ctrl+O)",
@@ -50,5 +49,6 @@
   "jei.source.generates": "ワールドに生成",
   "jei.source.light.dark": "明るさ: 0",
   "jei.source.light.bright": "明るさ: 9 以上",
-  "jei.source.xp": "経験値: %s"
+  "jei.source.xp": "経験値: %s",
+  "jei.commands.help": "JEI: /jei show <item>, /jei uses <item>, /jei search <text>, /jei bookmarks clear"
 }

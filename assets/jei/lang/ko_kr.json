@@ -38,7 +38,6 @@
   "jei.edit.off": "JEI 편집 모드 꺼짐",
   "jei.modname.jei": "JEI",
   "jei.config.title": "JEI 설정",
-  "jei.config.cheat": "치트 모드: 클릭하면 아이템 지급",
   "jei.config.edit": "편집 모드: Ctrl+클릭으로 숨기기",
   "jei.config.bookmarks": "북마크 표시",
   "jei.config.list": "아이템 목록 표시 (Ctrl+O)",
@@ -50,5 +49,6 @@
   "jei.source.generates": "월드에 생성됨",
   "jei.source.light.dark": "밝기: 0",
   "jei.source.light.bright": "밝기: 9 이상",
-  "jei.source.xp": "경험치: %s"
+  "jei.source.xp": "경험치: %s",
+  "jei.commands.help": "JEI: /jei show <item>, /jei uses <item>, /jei search <text>, /jei bookmarks clear"
 }

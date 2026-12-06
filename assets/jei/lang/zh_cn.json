@@ -38,7 +38,6 @@
   "jei.edit.off": "JEI 编辑模式已关闭",
   "jei.modname.jei": "JEI",
   "jei.config.title": "JEI 选项",
-  "jei.config.cheat": "作弊模式：单击给予物品",
   "jei.config.edit": "编辑模式：Ctrl+单击隐藏物品",
   "jei.config.bookmarks": "显示书签",
   "jei.config.list": "显示物品列表 (Ctrl+O)",
@@ -50,5 +49,6 @@
   "jei.source.generates": "在世界中生成",
   "jei.source.light.dark": "亮度：0",
   "jei.source.light.bright": "亮度：9 或以上",
-  "jei.source.xp": "经验：%s"
+  "jei.source.xp": "经验：%s",
+  "jei.commands.help": "JEI: /jei show <item>, /jei uses <item>, /jei search <text>, /jei bookmarks clear"
 }

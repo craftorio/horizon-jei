@@ -38,7 +38,6 @@
   "jei.edit.off": "JEI-Bearbeitungsmodus aus",
   "jei.modname.jei": "JEI",
   "jei.config.title": "JEI-Optionen",
-  "jei.config.cheat": "Cheat-Modus: Ein Klick gibt den Gegenstand",
   "jei.config.edit": "Bearbeitungsmodus: Strg-Klick blendet aus",
   "jei.config.bookmarks": "Lesezeichen anzeigen",
   "jei.config.list": "Gegenstandsliste anzeigen (Strg+O)",
@@ -50,5 +49,6 @@
   "jei.source.generates": "Wird in der Welt generiert",
   "jei.source.light.dark": "Licht: 0",
   "jei.source.light.bright": "Licht: 9 oder mehr",
-  "jei.source.xp": "EP: %s"
+  "jei.source.xp": "EP: %s",
+  "jei.commands.help": "JEI: /jei show <item>, /jei uses <item>, /jei search <text>, /jei bookmarks clear"
 }

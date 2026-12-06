@@ -38,7 +38,6 @@
   "jei.edit.off": "JEI edit mode off",
   "jei.modname.jei": "JEI",
   "jei.config.title": "JEI Options",
-  "jei.config.cheat": "Cheat mode: a click gives the item",
   "jei.config.edit": "Edit mode: Ctrl-click hides an item",
   "jei.config.bookmarks": "Show bookmarks",
   "jei.config.list": "Show the item list (Ctrl+O)",
@@ -50,5 +49,6 @@
   "jei.source.generates": "Generates in the world",
   "jei.source.light.dark": "Light: 0",
   "jei.source.light.bright": "Light: 9 or more",
-  "jei.source.xp": "XP: %s"
+  "jei.source.xp": "XP: %s",
+  "jei.commands.help": "JEI: /jei show <item>, /jei uses <item>, /jei search <text>, /jei bookmarks clear"
 }

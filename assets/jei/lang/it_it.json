@@ -38,7 +38,6 @@
   "jei.edit.off": "Modalità modifica di JEI disattivata",
   "jei.modname.jei": "JEI",
   "jei.config.title": "Opzioni di JEI",
-  "jei.config.cheat": "Modalità trucchi: un clic dà l'oggetto",
   "jei.config.edit": "Modalità modifica: Ctrl+clic nasconde un oggetto",
   "jei.config.bookmarks": "Mostra segnalibri",
   "jei.config.list": "Mostra l'elenco degli oggetti (Ctrl+O)",
@@ -50,5 +49,6 @@
   "jei.source.generates": "Si genera nel mondo",
   "jei.source.light.dark": "Luce: 0",
   "jei.source.light.bright": "Luce: 9 o più",
-  "jei.source.xp": "PE: %s"
+  "jei.source.xp": "PE: %s",
+  "jei.commands.help": "JEI: /jei show <item>, /jei uses <item>, /jei search <text>, /jei bookmarks clear"
 }

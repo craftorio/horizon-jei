@@ -38,7 +38,6 @@
   "jei.edit.off": "Modo de edição do JEI desativado",
   "jei.modname.jei": "JEI",
   "jei.config.title": "Opções do JEI",
-  "jei.config.cheat": "Modo trapaça: um clique dá o item",
   "jei.config.edit": "Modo de edição: Ctrl+clique oculta um item",
   "jei.config.bookmarks": "Mostrar favoritos",
   "jei.config.list": "Mostrar a lista de itens (Ctrl+O)",
@@ -50,5 +49,6 @@
   "jei.source.generates": "Gera no mundo",
   "jei.source.light.dark": "Luz: 0",
   "jei.source.light.bright": "Luz: 9 ou mais",
-  "jei.source.xp": "XP: %s"
+  "jei.source.xp": "XP: %s",
+  "jei.commands.help": "JEI: /jei show <item>, /jei uses <item>, /jei search <text>, /jei bookmarks clear"
 }

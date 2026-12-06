@@ -38,7 +38,6 @@
   "jei.edit.off": "Tryb edycji JEI wyłączony",
   "jei.modname.jei": "JEI",
   "jei.config.title": "Opcje JEI",
-  "jei.config.cheat": "Tryb oszukiwania: kliknięcie daje przedmiot",
   "jei.config.edit": "Tryb edycji: Ctrl+klik ukrywa przedmiot",
   "jei.config.bookmarks": "Pokaż zakładki",
   "jei.config.list": "Pokaż listę przedmiotów (Ctrl+O)",
@@ -50,5 +49,6 @@
   "jei.source.generates": "Generuje się w świecie",
   "jei.source.light.dark": "Światło: 0",
   "jei.source.light.bright": "Światło: 9 lub więcej",
-  "jei.source.xp": "PD: %s"
+  "jei.source.xp": "PD: %s",
+  "jei.commands.help": "JEI: /jei show <item>, /jei uses <item>, /jei search <text>, /jei bookmarks clear"
 }

@@ -38,7 +38,6 @@
   "jei.edit.off": "Mode édition de JEI désactivé",
   "jei.modname.jei": "JEI",
   "jei.config.title": "Options de JEI",
-  "jei.config.cheat": "Mode triche : un clic donne l'objet",
   "jei.config.edit": "Mode édition : Ctrl-clic masque un objet",
   "jei.config.bookmarks": "Afficher les marque-pages",
   "jei.config.list": "Afficher la liste des objets (Ctrl+O)",
@@ -50,5 +49,6 @@
   "jei.source.generates": "Se génère dans le monde",
   "jei.source.light.dark": "Lumière : 0",
   "jei.source.light.bright": "Lumière : 9 ou plus",
-  "jei.source.xp": "XP : %s"
+  "jei.source.xp": "XP : %s",
+  "jei.commands.help": "JEI: /jei show <item>, /jei uses <item>, /jei search <text>, /jei bookmarks clear"
 }

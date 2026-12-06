@@ -2,9 +2,9 @@
 
 use super::*;
 
-/// `/jei` alone: the commands, one line.
+/// `/jei` alone: the commands, one line (`jei.commands.help`, this when no language has it).
 pub(crate) const COMMANDS_HELP: &str =
-    "[jei] /jei show <item>, /jei uses <item>, /jei search <text>, /jei bookmarks clear";
+    "JEI: /jei show <item>, /jei uses <item>, /jei search <text>, /jei bookmarks clear";
 
 pub(crate) fn register(_host: &mut dyn ClientHost, event: &mut RegisterClientCommandsEvent<'_>) {
     for usage in [
@@ -157,7 +157,8 @@ pub(crate) fn jei_command(_host: &mut dyn ClientHost, line: &str) -> Flow {
         // `/jei`: the commands menu (`assets/jei/commands/`). JEI's commands are the client's own, so every player
         // may run them: level 0.
         // Sunrise opens GuideME's commands menu here; the Horizon port has no GuideME and lists them in chat.
-        let _ = _host.chat_line(Text::literal(COMMANDS_HELP));
+        let help = tr(_host, "jei.commands.help", COMMANDS_HELP);
+        let _ = _host.chat_line(Text::literal(help));
     } else if rest == "bookmarks clear" {
         with(|j| {
             j.bookmarks.clear();
