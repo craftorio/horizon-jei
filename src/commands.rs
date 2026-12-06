@@ -33,7 +33,8 @@ pub(crate) fn run(host: &mut dyn ClientHost, event: &mut CommandEvent<'_>) -> Fl
 /// window when a container screen is next open; `/jei bookmarks clear`.
 pub(crate) fn jei_command(_host: &mut dyn ClientHost, line: &str) -> Flow {
     let line = line.trim_start_matches('/');
-    let Some(rest) = line.strip_prefix("jei") else {
+    // `jei` and its words only, not another command that starts with the letters (`jeiextra`).
+    let Some(rest) = line.strip_prefix("jei").filter(|r| r.is_empty() || r.starts_with(' ')) else {
         return Flow::Continue;
     };
     let rest = rest.trim();
