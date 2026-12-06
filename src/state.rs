@@ -165,6 +165,9 @@ pub(crate) struct Jei {
     pub menu: Option<String>,
     /// The server's answers for "+": display id -> (result, missing cells).
     pub checks: HashMap<i32, RecipeTransferCheck>,
+    /// Display ids whose recipe the player's book does not hold: Horizon has no dry run for them, so their "+"
+    /// shows unchecked (`frame.rs`, `Action::Check`).
+    pub unchecked: std::collections::HashSet<i32>,
     /// A mod's dry run of "+" (`api::register_transfer_state`) for each card drawn this frame, by recipe id.
     pub plus_states: HashMap<String, crate::api::TransferState>,
     /// The item list JEI draws beside the screen (`list`), as laid out this frame; None with no list shown.

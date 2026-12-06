@@ -152,6 +152,7 @@ impl Hooks for Mod {
             j.in_world = false;
             j.close();
             j.checks.clear();
+            j.unchecked.clear();
             j.actions.clear();
         });
         *displays::DISPLAYS.lock().unwrap_or_else(|e| e.into_inner()) = None;
@@ -280,6 +281,7 @@ impl Hooks for Mod {
             j.options_open = false;
             j.bar_rect = None;
             j.checks.clear();
+            j.unchecked.clear();
         });
     }
 }
