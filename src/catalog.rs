@@ -99,8 +99,8 @@ pub(crate) fn ensure_index(host: &mut dyn ClientHost, millis: u64) {
         .map(|k| (k.id(host), *k))
         .filter(|(id, _)| !id.is_empty())
         .collect();
-    // Horizon has no creative tabs: the panel lists every item in registry order, without the Operator Utilities
-    // tab's items and the items no tab shows (`TECHNICAL`).
+    // Horizon has no creative tabs: the panel lists every item but the Operator Utilities tab's items and the items
+    // no tab shows (`TECHNICAL`), by mod and kind (`order`).
     let items: Vec<ItemKey> = keys
         .into_iter()
         .filter(|k| {
@@ -108,6 +108,7 @@ pub(crate) fn ensure_index(host: &mut dyn ClientHost, millis: u64) {
             id != "minecraft:air" && !TECHNICAL.contains(&id.as_str())
         })
         .collect();
+    let items = order::list_order(host, items);
     let fuels: Vec<ItemKey> = items
         .iter()
         .copied()

@@ -38,6 +38,7 @@ mod item_tags;
 mod keys;
 mod list;
 mod options;
+mod order;
 mod perf;
 mod provider;
 mod search;
