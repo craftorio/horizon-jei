@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (Craftorio, branch `horizon`)
+
+- The item list goes by mod, then by kind: Minecraft first, then each mod by id; inside a mod blocks, plain items,
+  tools, weapons, armour, then food; registry order inside a kind (`src/order.rs`).
+- Category files take `frameless`, `sprites` and `sprites_under`; a slot takes `map` (with `map_key`) and
+  `remainder_of`; an output's `components` are shown; a fluid's amount may be written as `count`. For the Gourmet
+  mods' tabs (cooking pot, cutting board, juicer, kettle, pouring).
+
 ## 0.5.8 (2026-11-29)
 
 - Recipe bookmarks, as Java JEI's: the bookmark key (A) over a recipe's arrow or "+" bookmarks that recipe. It shows

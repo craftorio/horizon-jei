@@ -37,6 +37,56 @@ pub(crate) fn pick<'a>(v: &'a Value, path: &str) -> Vec<&'a Value> {
     at
 }
 
+/// `[u, v, w, h]` from a JSON array of four numbers.
+pub(crate) fn uv4(v: &Value) -> Option<[f32; 4]> {
+    let n: Vec<f32> = v
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_f64)
+        .map(|n| n as f32)
+        .collect();
+    (n.len() == 4).then(|| [n[0], n[1], n[2], n[3]])
+}
+
+/// A file's sprite list: `[{"sprite", "uv": [u, v, w, h], "x", "y"}]`.
+pub(crate) fn sprites(v: &Value) -> Vec<(String, [f32; 4], [f32; 2])> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|s| {
+            Some((
+                s["sprite"].as_str()?.to_owned(),
+                uv4(&s["uv"])?,
+                [f(s, "x", 0.0), f(s, "y", 0.0)],
+            ))
+        })
+        .collect()
+}
+
+/// A slot's `map`: the ingredient for a value the recipe names by a word, not by items. The word is the value
+/// itself, or its field `map_key` (`{"map_key": "action", "map": {"axe_dig": "#minecraft:axes"}}`).
+pub(crate) fn mapped(slot: &Value, v: &Value) -> Option<Value> {
+    let word = match slot["map_key"].as_str() {
+        Some(key) => v.get(key)?.as_str()?,
+        None => v.as_str()?,
+    };
+    slot["map"].get(word).cloned()
+}
+
+/// The crafting remainders of the items at `path` (`remainder_of`).
+fn remainders(cx: &Ctx<'_>, r: &Value, path: &str) -> Vec<(ItemKey, u32)> {
+    let Some(v) = pick(r, path).into_iter().next() else {
+        return Vec::new();
+    };
+    cx.result_json(v)
+        .into_iter()
+        .filter_map(|(k, _)| {
+            let rest = cx.host.item_crafting_remainder(&ItemStack::of(k))?;
+            Some((rest.item(), rest.count().max(1)))
+        })
+        .collect()
+}
+
 pub(crate) fn f(v: &Value, key: &str, default: f32) -> f32 {
     v[key].as_f64().map(|n| n as f32).unwrap_or(default)
 }
@@ -59,7 +109,11 @@ pub(crate) fn fluid(v: &Value) -> Option<(String, u32)> {
         .or_else(|| v.get("id"))
         .or_else(|| v.get("name"))
         .and_then(Value::as_str)?;
-    let amount = v.get("amount").and_then(Value::as_u64).unwrap_or(1000) as u32;
+    let amount = v
+        .get("amount")
+        .or_else(|| v.get("count"))
+        .and_then(Value::as_u64)
+        .unwrap_or(1000) as u32;
     let id = if id.contains(':') {
         id.to_owned()
     } else {
@@ -113,14 +167,7 @@ pub(crate) fn card(cx: &Ctx<'_>, index: usize, cat: &Value, id: &str, r: &Value)
     // `animations`: sprite parts animated as JEI's IDrawableAnimated (`RecipeDef::animated_dir`):
     // {"sprite", "uv": [u, v, w, h], "x", "y", "ticks", "start": "top|bottom|left|right", "inverted"}.
     for a in cat["animations"].as_array().into_iter().flatten() {
-        let uv: Vec<f32> = a["uv"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_f64)
-            .map(|n| n as f32)
-            .collect();
-        let (Some(sprite), true) = (a["sprite"].as_str(), uv.len() == 4) else {
+        let (Some(sprite), Some(uv)) = (a["sprite"].as_str(), uv4(&a["uv"])) else {
             continue;
         };
         let start = match a["start"].as_str().unwrap_or("left") {
@@ -131,13 +178,18 @@ pub(crate) fn card(cx: &Ctx<'_>, index: usize, cat: &Value, id: &str, r: &Value)
         };
         c.animations.push(crate::api::Animation {
             sprite: sprite.to_owned(),
-            uv: [uv[0], uv[1], uv[2], uv[3]],
+            uv,
             at: [f(a, "x", 0.0), f(a, "y", 0.0)],
             ticks_per_cycle: a["ticks"].as_u64().unwrap_or(200).max(1) as u32,
             start,
             inverted: a["inverted"].as_bool().unwrap_or(false),
         });
     }
+    // `frameless`, `sprites` (over the slots) and `sprites_under`: as `RecipeDef::frameless`, `sprite` and
+    // `sprite_under`, each sprite `{"sprite", "uv": [u, v, w, h], "x", "y"}`.
+    c.frameless = cat["frameless"].as_bool().unwrap_or(false);
+    c.sprites = sprites(&cat["sprites"]);
+    c.sprites_under = sprites(&cat["sprites_under"]);
     let mut any = false;
     for s in cat["slots"].as_array().into_iter().flatten() {
         let path = s["path"].as_str().unwrap_or("");
@@ -152,23 +204,45 @@ pub(crate) fn card(cx: &Ctx<'_>, index: usize, cat: &Value, id: &str, r: &Value)
             picked
         };
         let max = s["max"].as_u64().map(|m| m as usize).unwrap_or(usize::MAX);
+        if values.is_empty()
+            && let Some(of) = s["remainder_of"].as_str()
+        {
+            // `remainder_of`: the path names nothing, so the slot shows the crafting remainder of the item at this
+            // other path (a cooking pot's bowl, which a recipe names only when it differs from the meal's).
+            let stacks = remainders(cx, r, of);
+            any |= !stacks.is_empty();
+            if !stacks.is_empty() {
+                c.slot([x, y], role(s), stacks);
+            }
+            continue;
+        }
         for (i, v) in values.into_iter().take(max).enumerate() {
+            // `map`: a value the game reads in code (a cutting board's tool action) as an ingredient.
+            let mapped_value = mapped(s, v);
+            let v = mapped_value.as_ref().unwrap_or(v);
             let stacks = if output {
                 cx.result_json(v)
             } else {
                 cx.ingredient_json(v)
             };
-            let stacks = if stacks.is_empty() && output {
-                cx.ingredient_json(v)
-            } else {
-                stacks
+            // Each form as the other's fallback: an output written as an ingredient, an input written as a stack
+            // (`{"id": ..}`, a pouring recipe's container).
+            let stacks = match (stacks.is_empty(), output) {
+                (true, true) => cx.ingredient_json(v),
+                (true, false) => cx.result_json(v),
+                _ => stacks,
             };
             if stacks.is_empty() && s["keep_empty"].as_bool() != Some(true) {
                 continue;
             }
             any |= !stacks.is_empty();
             let at = [x + (i % columns) as f32 * step, y + (i / columns) as f32 * step];
+            let count = stacks.len();
             let slot = c.slot(at, role(s), stacks);
+            // An output's components (a water bottle's potion), as the game's JSON gives them.
+            if output && let Some(comps) = v.get("components").filter(|c| c.is_object()) {
+                slot.components = vec![comps.to_string(); count];
+            }
             if let Some(chance) = s["chance"]
                 .as_str()
                 .and_then(|p| pick(v, p).first().and_then(|n| n.as_f64()))

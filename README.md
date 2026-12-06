@@ -16,8 +16,31 @@ What is different from upstream:
 | `host.config_dir()` for bookmarks, hidden items, options | `files.rs` over `ConfigHost::config_files` (`config/jei/`) |
 | `Command::executes_client` | `register_client_commands` lists the usages; the `command` hook runs them |
 | `host.potions()` | the `minecraft:potion` registry (`registry_entries`) |
-| Creative tabs (`creative_tabs`): the list's items and order, `%` search | Horizon has none: every item in registry order, without the technical items; `%` finds nothing |
+| Creative tabs (`creative_tabs`): the list's items and order, `%` search | Horizon has none: every item but the technical ones, sorted by `order.rs` (below); `%` finds nothing |
 | `transfer_recipe_check(recipe id)` | `recipe_book_ids` first: a recipe the player's book does not hold gets no check of missing items; its "+" shows unchecked and the server's transfer answers the click |
+
+**The item list's order** (`src/order.rs`, the owner's rule of 2026-12-07): Minecraft first, then each mod by its id.
+Inside a mod: blocks, plain items, tools, weapons, armour, then food; inside a kind the registry order stays, so a
+mod's oak things stay together. The kind comes from what the client knows of the item: a block is an item that
+places the block of its own id (seeds place crops of another id, so they are items); food has the `food`
+component; armour has `equippable` for the head, chest, legs, feet or body; a weapon is in `minecraft:swords` or an
+`enchantable/sword|bow|crossbow|trident|mace` tag, or has `weapon` (and is no mining tool) or `blocks_attacks`; a
+tool is in `pickaxes`, `axes`, `shovels`, `hoes`, `enchantable/mining|fishing`, or has `tool` or a `max_damage`.
+When an item is two kinds, block wins, then food, armour, weapon, tool.
+
+**More for category files** (added 2026-12-07 for the Gourmet mods; old files work as before):
+
+- `"frameless": true`, `"sprites"` and `"sprites_under"` (`[{"sprite", "uv": [u, v, w, h], "x", "y"}]`) in a
+  category file, as `RecipeDef::frameless`, `sprite` and `sprite_under`: a background with its own slot frames, a
+  heat icon, a tank's glass.
+- A slot's `"map"` (with `"map_key"`): a word the game reads in code turned into an ingredient, for example a
+  cutting board's tool action: `{"path": "tool", "map_key": "action", "map": {"axe_dig": "#minecraft:axes"}}`. A
+  value that is not in the map is read as an ingredient, as before.
+- A slot's `"remainder_of": "<path>"`: when the slot's own path names nothing, it shows the crafting remainder of the
+  item at that path (a cooking pot's bowl, which a recipe names only when it is not the meal's remainder).
+- An output's `components` (a water bottle's `potion_contents`) are drawn and given to the slot's stack.
+- A fluid's amount is read from `amount`, else `count` (as the kettle's recipes write it).
+- `"path": ""` picks the whole recipe: a slot then reads `{"ingredient", "count"}` at the recipe's top level.
 
 Left out for now: GuideME (W over an item, the `/jei` menu: `/jei` says the commands in chat), the creative give and
 cheat mode (our server is survival), and the fluid entries of the list.

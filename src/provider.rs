@@ -15,6 +15,8 @@ use mod_api::*;
 use std::sync::{Arc, Mutex};
 
 mod card;
+#[cfg(test)]
+mod tests;
 
 pub(crate) use card::*;
 
