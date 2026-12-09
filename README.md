@@ -88,6 +88,8 @@ no `[[inject]]`, no game internals. It is a rewrite on Sunrise's own recipe-view
 
 ## What works
 
+- **Hidden items.** Items of the tag `c:hidden_from_recipe_viewers` are not in the item list; edit mode and `hidden.txt` hide
+  items for one player.
 - **Item list and search** in the game's panel, JEI's grammar: words (name), `@mod`, `#tag`, `$tooltip`, `&id`,
   `-` negates, `"quoted words"`, `a | b` alternatives.
 - **R / U** over a panel item, a screen slot, a bookmark or a slot of the recipe window: its recipes or uses; a left

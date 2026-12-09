@@ -27,6 +27,22 @@ pub(crate) fn matching(host: &dyn Host, name: &str) -> Vec<ItemKey> {
     find(tags, name)
 }
 
+/// The tag that hides items from every recipe viewer (the common convention of NeoForge and Fabric).
+pub(crate) const HIDDEN_TAG: &str = "c:hidden_from_recipe_viewers";
+
+/// The items of the tag `c:hidden_from_recipe_viewers` (exactly that tag, not a longer name): out of the item list.
+pub(crate) fn hidden(host: &dyn Host) -> Vec<ItemKey> {
+    let version = VERSION.load(Ordering::Relaxed);
+    let mut table = TABLE.lock().unwrap_or_else(|e| e.into_inner());
+    if table.as_ref().is_none_or(|(v, t)| *v != version || t.is_empty()) {
+        *table = Some((version, build(host)));
+    }
+    table
+        .as_ref()
+        .and_then(|(_, tags)| tags.get(HIDDEN_TAG).cloned())
+        .unwrap_or_default()
+}
+
 /// Walks every item once and files it under each of its tags.
 fn build(host: &dyn Host) -> BTreeMap<String, Vec<ItemKey>> {
     let tags = host.tags();
@@ -61,6 +77,17 @@ fn find<K: Copy + PartialEq>(tags: &BTreeMap<String, Vec<K>>, name: &str) -> Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_hidden_tag_is_the_common_one() {
+        // `c:hidden_from_recipe_viewers`, as NeoForge and Fabric name it; a data pack lists items in it
+        assert_eq!(HIDDEN_TAG, "c:hidden_from_recipe_viewers");
+        let mut tags = BTreeMap::new();
+        tags.insert(HIDDEN_TAG.to_owned(), vec![5]);
+        tags.insert("c:ingots".to_owned(), vec![1]);
+        assert_eq!(tags.get(HIDDEN_TAG), Some(&vec![5]));
+        assert_eq!(find(&tags, "hidden_from"), vec![5]);
+    }
 
     #[test]
     fn a_term_matches_every_tag_whose_name_contains_it() {

@@ -2,6 +2,8 @@
 
 ## Unreleased (Craftorio, branch `horizon`)
 
+- Items of the item tag `c:hidden_from_recipe_viewers` are left out of the item list (a mod's operator-only items), as
+  in the other recipe viewers. A data pack fills the tag.
 - The item list goes by mod, then by kind: Minecraft first, then each mod by id; inside a mod blocks, plain items,
   tools, weapons, armour, then food; registry order inside a kind (`src/order.rs`).
 - Category files take `frameless`, `sprites` and `sprites_under`; a slot takes `map` (with `map_key`) and

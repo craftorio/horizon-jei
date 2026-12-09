@@ -101,11 +101,13 @@ pub(crate) fn ensure_index(host: &mut dyn ClientHost, millis: u64) {
         .collect();
     // Horizon has no creative tabs: the panel lists every item but the Operator Utilities tab's items and the items
     // no tab shows (`TECHNICAL`), by mod and kind (`order`).
+    // Items of the tag `c:hidden_from_recipe_viewers` are not listed (a mod's operator items): not in edit mode either.
+    let hidden = crate::item_tags::hidden(host);
     let items: Vec<ItemKey> = keys
         .into_iter()
         .filter(|k| {
             let id = k.id(host);
-            id != "minecraft:air" && !TECHNICAL.contains(&id.as_str())
+            id != "minecraft:air" && !TECHNICAL.contains(&id.as_str()) && !hidden.contains(k)
         })
         .collect();
     let items = order::list_order(host, items);
