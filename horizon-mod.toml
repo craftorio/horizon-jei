@@ -14,5 +14,5 @@ issues = "https://github.com/craftorio/horizon-jei/issues"
 
 [native]
 game = "26.3"
-horizon = "18bf2b72bef8f0702de224a9d71c93bf6983b183"
+horizon = "74d39b392adb89013b7b31934fb26045518963c5"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
